@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+- New option: separate sections for what to sell at the auction house, to a vendor, or disenchant, in both views.
+- Items that start a quest now count as quest items and go in the quest drawer.
+- Quest items show whether you still need them: green tick, red cross, or a question mark, with the reason in the tooltip. Uses Questie's data when it is installed. Bag Rat never deletes anything.
+- A rat digs through your bags while it sorts, instead of the game's pile of clinks (option).
+- Tracking bar at the bottom of your bags: your watched currencies, plus any item you middle-click, with its total count.
+- Fixed the search hint wrapping onto two lines in a small window.
+
 ## 0.2.0
 
 - **Much faster sort**: independent moves are sent together instead of one by one. It is now the default; the server sort is still in the options.

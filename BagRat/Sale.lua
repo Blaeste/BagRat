@@ -36,18 +36,38 @@ local function Ask(hd, rec)
     return false
 end
 
--- "vendor", "de", "ah" ou nil ; locked = l'objet a un cadenas (on le garde : pas d'icône)
+-- sections « à vendre » (réglage saleSections), dans les deux vues
+Sale.SECTIONS = {
+    { key = "sale_ah", label = "À vendre à l'HV", mark = "ah" },
+    { key = "sale_vendor", label = "À vendre au marchand", mark = "vendor" },
+    { key = "sale_de", label = "À désenchanter", mark = "de" },
+}
+local KEY_OF = { ah = "sale_ah", vendor = "sale_vendor", de = "sale_de" }
+
+local function Settings() return BR.db and BR.db.settings or {} end
+
+-- section d'un objet, ou nil (objet verrouillé ou à garder : il reste à sa place)
+function Sale:SectionOf(rec, locked)
+    local v = self:Verdict(rec, locked)
+    return v and KEY_OF[v]
+end
+
+-- icône à montrer, ou nil
 function Sale:Mark(rec, locked)
+    if Settings().saleIcons == false then return nil end
+    return self:Verdict(rec, locked)
+end
+
+-- "vendor", "de", "ah" ou nil ; locked = l'objet a un cadenas (on le garde)
+function Sale:Verdict(rec, locked)
     if not rec or locked or rec.pending or not rec.link then return nil end
-    local s = BR.db and BR.db.settings
-    if s and s.saleIcons == false then return nil end
     local hd = HD()
     if hd and hd.IsExcluded then
         local ok, never = pcall(hd.IsExcluded, rec.itemID)
         if ok and never then return nil end
     end
     if rec.isJunk then return "vendor" end
-    if not hd or rec.isQuest or rec.questID then return nil end
+    if not hd or rec.isQuest or rec.questID or rec.startsQuest then return nil end
     local key = rec.link .. (rec.isBound and "b" or "f") .. (rec.count or 1)
     local v = cache[key]
     if v == nil then
@@ -69,6 +89,9 @@ local function Changed()
         queued = false
         local IB = BR.ItemButtons
         if IB then IB:ForVisible(function(b) IB:UpdateLock(b) end) end
+        if Settings().saleSections then
+            for _, w in pairs(BR.UI and BR.UI.windows or {}) do BR.Layout:Run(w) end
+        end
     end)
 end
 

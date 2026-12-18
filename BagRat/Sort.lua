@@ -424,6 +424,10 @@ local function Step(_, elapsed)
         end
         r.prev = #moves
         r.queue, r.flight, r.idle = moves, {}, 0
+        if r.total == 0 and not r.loud then              -- déjà rangé : pas de bruit
+            r.loud = true
+            if BR.Fire then BR:Fire("SORT_START", r.which) end
+        end
     end
 
     -- lance tous les mouvements prêts ; un mouvement qui attend bloque ceux d'après qui touchent ses emplacements

@@ -208,6 +208,28 @@ local c0 = calls
 changed(0, 1, 2)
 check(calls == c0, "avis gardé en mémoire : pas de recalcul à chaque butin")
 BR.Locks:Toggle(1, 1); check(mark(1, 1) == nil, "objet verrouillé : pas d'icône de vente"); BR.Locks:Toggle(1, 1)
+-- 0.2.1 : sections « à vendre » dans les deux vues
+for _, view in ipairs({ "single", "categories" }) do
+    BR.UI:SetView(view)
+    BagRatDB.settings.saleSections = false; BR.UI:Refresh("inventory", true)
+    check(not section(BR, "sale_ah"), view .. " : option coupée, pas de section")
+    BagRatDB.settings.saleSections = true; BagRatDB.settings.saleIcons = false; BR.UI:Refresh("inventory", true)
+    check(where(BR, 2589) == "sale_ah" and where(BR, 2140) == "sale_de", view .. " : HV et désenchanter")
+    check(where(BR, 6070) == "sale_vendor" and where(BR, 3300) == "sale_vendor", view .. " : marchand, gris compris")
+    check(mark(0, 5) == nil, "icônes coupées : les sections marchent quand même")
+    BagRatDB.settings.saleIcons = true
+    local count = 0
+    for _, sec in ipairs(win(BR).plan.sections) do if sec.key ~= "free" then count = count + #sec.ids end end
+    check(view ~= "single" or count == 92, "aucun emplacement perdu (" .. count .. ")")
+    BR.Locks:Toggle(1, 1); S:Advance(0.6); BR.UI:Refresh("inventory", true)
+    check(where(BR, 6070) ~= "sale_vendor", view .. " : verrouillé, il n'est pas à vendre")
+    BR.Locks:Toggle(1, 1); BR.UI:Refresh("inventory", true)
+end
+BR.UI:SetView("categories")
+BR.Drop:Put(win(BR), 4540, "sale_ah")
+check(where(BR, 4540) == "sale_ah", "rangé à la main dans une section de vente")
+BagRatDB.settings.saleSections = false; BR.UI:Refresh("inventory", true)
+check(where(BR, 4540) == "consumable", "option coupée : retour à sa catégorie")
 never[6070] = true; subs.EXCLUDE_CHANGED(); S:Advance(0.5)
 check(mark(1, 1) == nil, "« jamais vendre » dans Hammer & Dust : pas d'icône")
 enchanter = false; subs.DB_UPDATED(); S:Advance(0.5)
@@ -220,3 +242,114 @@ check(mark(0, 4) == nil, "option coupée : aucune icône")
 HammerAndDust = nil
 S:Slash("/br options"); S:Advance(0.1)
 S:AssertNoErrors("icônes")
+
+---------------------------------------------------------------- 7. initiateurs de quête (0.2.1)
+BR = fresh()
+S:Put(2, 9, 2901, 1, { questID = 1234 })                  -- le jeu donne un numéro de quête
+ITEM_STARTS_QUEST = "Cet objet permet de lancer une quête"
+C_TooltipInfo = { GetItemByID = function(id) return { lines = { { leftText = "x" }, { leftText = id == 4500 and ITEM_STARTS_QUEST or "y" } } } end }
+BR.Data:ClearInfoCache()
+S:Put(2, 11, 4500, 1); changed(0, 1, 2)                   -- seule l'infobulle le dit
+BR.UI:Show("inventory")
+BagRatDB.settings.questDrawer = true
+for _, view in ipairs({ "single", "categories" }) do
+    BR.UI:SetView(view); BR.UI:Refresh("inventory", true)
+    local q = section(BR, "quest")
+    check(q and q.count == 3 and q.bang and not where(BR, 2901) and not where(BR, 4500), view .. " : initiateurs dans le tiroir, avec « ! »")
+end
+C_TooltipInfo, ITEM_STARTS_QUEST = nil, nil
+S:AssertNoErrors("initiateurs")
+
+---------------------------------------------------------------- 8. objets de quête : garder ou jeter (0.2.1)
+local done, log = {}, {}
+C_QuestLog = { IsQuestFlaggedCompleted = function(q) return done[q] or false end, IsOnQuest = function(q) return log[q] or false end,
+    GetTitleForQuestID = function(q) return "Quête " .. q end }
+BR = fresh(); BR.UI:Show("inventory"); BR.UI:SetView("single"); S:Advance(1)
+local function verdict(b, s) return BR.Need:Verdict(BR.Data:GetItem(b, s)) end
+check(verdict(0, 7) == "unknown" and BR.Need:Text(BR.Data:GetItem(0, 7)):find("Questie"), "sans Questie : on ne sait pas")
+check(verdict(0, 1) == nil, "pierre de foyer : pas d'avis")
+local Q = {
+    [1] = { objectives = { nil, nil, { { 745 } } } },
+    [2] = { requiredSourceItems = { 745 } },
+    [3] = { objectives = { nil, nil, { { 745 } } }, requiredClasses = 1 },      -- guerrier seulement (le perso est mage)
+    [4] = { objectives = { nil, nil, { { 745 } } }, requiredRaces = 690 },      -- Horde seulement (le perso est Alliance)
+}
+local QDB = { QuestPointers = { [1] = true, [2] = true, [3] = true, [4] = true },
+    QueryQuestSingle = function(q, f) return Q[q][f] end }
+Questie = { started = false }
+QuestieLoader = { ImportModule = function() return QDB end }
+BR = fresh(); BR.UI:Show("inventory"); BR.UI:SetView("single")
+S:Advance(2); check(verdict(0, 7) == "unknown", "Questie pas encore prêt")
+Questie.started = true; S:Advance(8)
+check(verdict(0, 7) == "keep", "quêtes 1 et 2 pas faites : à garder")
+done[1] = true; check(verdict(0, 7) == "keep", "il reste la quête 2")
+done[2] = true
+S:Fire("QUEST_REMOVED", 2); S:Advance(2)
+local v, why = verdict(0, 7)
+check(v == "toss" and why == "done", "tout est fait ou impossible : plus utile")
+check(BagRatBag0Item7.brNeed:IsShown() and BagRatBag0Item7.brVerdict == "toss", "croix rouge affichée")
+Q[2].specialFlags = 1; check(verdict(0, 7) == "keep", "quête répétable : à garder"); Q[2].specialFlags = nil
+log[1] = true; v, why = verdict(0, 7); check(v == "keep" and why == "active", "quête en cours : à garder"); log[1] = nil
+BagRatDB.settings.questVerdict = false; BR.UI:Refresh("inventory", true)
+check(not BagRatBag0Item7.brNeed:IsShown(), "option coupée")
+check(not S.deleted, "rien n'est jamais supprimé")
+Questie, QuestieLoader, C_QuestLog = nil, nil, nil
+S:AssertNoErrors("garder ou jeter")
+
+---------------------------------------------------------------- 9. bruit de rat pendant le tri (0.2.1)
+local sfx, played, realGet, realSet = "1", 0, C_CVar.GetCVar, C_CVar.SetCVar
+C_CVar.GetCVar = function(k) if k == "Sound_EnableSFX" then return sfx end end
+C_CVar.SetCVar = function(k, v) if k == "Sound_EnableSFX" then sfx = v end end
+PlaySoundFile = function(f) played = played + 1; check(f:find("RatDig.ogg"), "bon fichier"); return true, 1 end
+StopSound = function() end
+BR = fresh(); BR.UI:Show("inventory")
+BR.Sort:Start("inventory"); S:Advance(0.1)
+check(played == 1 and sfx == "0", "le rat fouille, les bling sont coupés")
+S:Advance(4)
+check(not BR.Sort:IsRunning() and sfx == "1" and not BagRatDB.sfxOff, "après le tri, les sons sont remis")
+local p0 = played
+BR.Sort:Start("inventory"); S:Advance(1)
+check(played == p0 and sfx == "1", "déjà rangé : aucun bruit")
+S:Put(0, 16, 6948, 1); changed(0); BR.Sort:Start("inventory"); S:Advance(0.1)
+check(sfx == "0", "coupé"); S:EnterCombat(); S:Advance(1); S:LeaveCombat()
+check(sfx == "1", "combat pendant le tri : sons remis")
+-- jeu coupé en plein tri : remis à la connexion suivante
+local db = BagRatDB; db.sfxOff = true; sfx = "0"
+BR = fresh(nil, db); check(sfx == "1" and not BagRatDB.sfxOff, "sons remis à la connexion")
+-- effets coupés par le joueur : on n'y touche pas
+sfx = "0"; p0 = played; BR.Sort:Start("inventory"); S:Advance(3)
+check(sfx == "0" and played == p0, "réglage du joueur respecté")
+sfx = "1"; BagRatDB.settings.ratSound = false; S:Put(0, 16, 6948, 1); changed(0)
+BR.Sort:Start("inventory"); S:Advance(3); check(played == p0 and sfx == "1", "option coupée")
+C_CVar.GetCVar, C_CVar.SetCVar, PlaySoundFile, StopSound = realGet, realSet, nil, nil
+S:AssertNoErrors("bruit")
+
+---------------------------------------------------------------- 10. bande de suivi (0.2.1)
+BR = fresh(); BR.UI:Show("inventory"); S:Advance(0.3)
+local w = win(BR)
+local h0 = w.frame:GetHeight()
+check(not w.track, "rien à suivre : pas de bande")
+local function middle(b, s) local x = _G["BagRatBag" .. b .. "Item" .. s]; x:GetScript("OnMouseUp")(x, "MiddleButton"); S:Advance(0.1) end
+local uses = S.uses
+middle(0, 5)                                              -- étoffe de lin : 7 + 20
+check(w.track and w.track:IsShown() and w.track.cells[1].entry.n == 27, "molette : suivi, total de toutes les piles")
+check(w.frame:GetHeight() > h0 and S.uses == uses, "la fenêtre grandit, l'objet n'est pas utilisé")
+S:Loot(2589, 3); S:Advance(0.3)
+check(w.track.cells[1].entry.n == 30, "le nombre suit le butin")
+for s = 1, 16 do for b = 0, 4 do if S:Get(b, s) and S:Get(b, s).id == 2589 then S.bags[b].slots[s] = nil end end end
+changed(0, 1, 2, 3, 4)
+check(w.track:IsShown() and w.track.cells[1].entry.n == 0, "épuisé : reste affiché à 0")
+local db2 = BagRatDB
+BR = fresh(nil, db2); BR.UI:Show("inventory"); S:Advance(0.3); w = win(BR)
+check(w.track and w.track.cells[1].entry.item == 2589, "suivi gardé après rechargement")
+-- monnaies du jeu
+local money = { { name = "Emblème", quantity = 123456, iconFileID = 1, currencyTypesID = 9 } }
+C_CurrencyInfo = { GetBackpackCurrencyInfo = function(i) return money[i] end }
+S:Fire("CURRENCY_DISPLAY_UPDATE"); S:Advance(0.3)
+check(w.track.shown == 2 and w.track.cells[1].entry.currency == 9 and w.track.cells[1].text:GetText() == "123k", "monnaie suivie en premier")
+local c = w.track.cells[2]; c:GetScript("OnMouseUp")(c, "MiddleButton"); S:Advance(0.2)
+check(w.track.shown == 1, "molette sur la bande : retiré")
+BagRatDB.settings.showTracking = false; BR.UI:Refresh("inventory", true); S:Advance(0.2)
+check(not w.track:IsShown() and w.extra == 0, "option coupée : bande cachée")
+C_CurrencyInfo = nil
+S:AssertNoErrors("suivi")

@@ -61,7 +61,7 @@ end
 function Categories:Get(rec, asOld)
     if not rec then return nil end
     if rec.isNew and not asOld and showNew() then return "new" end
-    if rec.isQuest or rec.classID == 12 then return "quest" end
+    if rec.isQuest or rec.questID or rec.startsQuest or rec.classID == 12 then return "quest" end
     if rec.isJunk then return "junk" end
     local class = rec.classID
     if (class == 2 or class == 4) and isEquipLoc(rec.equipLoc) then return "equipment" end

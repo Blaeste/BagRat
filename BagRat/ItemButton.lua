@@ -118,6 +118,12 @@ local function Create(bag, slot, parent)
     sale:SetPoint("TOPLEFT", 2, -2)
     sale:Hide()
     b.brSale = sale
+    -- objet de quête : à garder / plus utile / on ne sait pas (Need.lua)
+    local need = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    need:SetSize(14, 14)
+    need:SetPoint("BOTTOMLEFT", 2, 2)
+    need:Hide()
+    b.brNeed = need
     -- « ×12 » des places libres
     local fc = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     fc:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -125,6 +131,13 @@ local function Create(bag, slot, parent)
     b.brFreeText = fc
     -- trace des clics (pas de remise en page sous la souris) : HookScript n'altère pas le gabarit
     b:HookScript("OnMouseDown", function() if BR.UI and BR.UI.NoteClick then BR.UI:NoteClick(b) end end)
+    -- clic molette : suivre l'objet en bas du sac. Surtout pas RegisterForClicks : le gabarit traiterait la molette
+    -- comme un clic droit et UTILISERAIT l'objet.
+    b:HookScript("OnMouseUp", function(self, btn)
+        if btn ~= "MiddleButton" or not BR.Track then return end
+        local rec = BR.Data and BR.Data:GetItem(self.brBag, self.brSlot)
+        if rec then BR.Track:Toggle(rec.itemID) end
+    end)
     -- bouton « place libre » : petite infobulle (le gabarit n'affiche rien sur un vide)
     b:HookScript("OnEnter", function(self)
         if not self.brFree or (BR.Data and BR.Data:GetItem(self.brBag, self.brSlot)) then return end
@@ -246,6 +259,15 @@ function IB:UpdateLock(b, rec)
     end
 end
 
+function IB:UpdateNeed(b, rec)
+    rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
+    local v = BR.Need and BR.Need:Verdict(rec) or nil
+    if v == b.brVerdict then return end
+    b.brVerdict = v
+    if v then b.brNeed:SetTexture(BR.Need.ICON[v]) end
+    b.brNeed:SetShown(v ~= nil)
+end
+
 -- filtre de recherche : alpha 0,25 pour ce qui ne correspond pas
 function IB:UpdateSearch(b, rec)
     local UI = BR.UI
@@ -277,7 +299,7 @@ function IB:Update(b)
         if SetItemButtonTextureVertexColor then SetItemButtonTextureVertexColor(b, 1, 1, 1) end
         local q = b.brQuest
         if q then
-            if rec.questID and not rec.questActive and TEXTURE_ITEM_QUEST_BANG then
+            if rec.startsQuest and TEXTURE_ITEM_QUEST_BANG then
                 q:SetTexture(TEXTURE_ITEM_QUEST_BANG)
                 q:Show()
             elseif (rec.isQuest or rec.questID) and TEXTURE_ITEM_QUEST_BORDER then
@@ -306,6 +328,7 @@ function IB:Update(b)
     if b.BattlepayItemTexture then b.BattlepayItemTexture:Hide() end
     self:UpdateCooldown(b, rec)
     self:UpdateLock(b, rec)
+    self:UpdateNeed(b, rec)
     self:UpdateSearch(b, rec)
 end
 

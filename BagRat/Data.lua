@@ -117,6 +117,20 @@ end
 ---------------------------------------------------------------------------
 -- Cache des infos statiques d'un objet (par lien) : GetItemInfo n'est appelé qu'une fois par objet
 ---------------------------------------------------------------------------
+
+-- « Cet objet permet de lancer une quête » : lu dans l'infobulle, au cas où le jeu ne donne pas de numéro de quête
+local function startsQuest(itemID)
+    if not (ITEM_STARTS_QUEST and itemID and C_TooltipInfo and C_TooltipInfo.GetItemByID) then return false end
+    local ok, found = pcall(function()
+        local tip = C_TooltipInfo.GetItemByID(itemID)
+        for _, line in ipairs(tip and tip.lines or {}) do
+            if line.leftText == ITEM_STARTS_QUEST then return true end
+        end
+        return false
+    end)
+    return ok and found or false
+end
+
 local infoCache = {}   -- [link] = { name, quality, ilvl, reqLevel, itemType, itemSubType, maxStack, equipLoc, sellPrice, classID, subClassID, family }
 
 local function staticInfo(link, itemID)
@@ -132,6 +146,7 @@ local function staticInfo(link, itemID)
         name = name, quality = quality, ilvl = ilvl, reqLevel = reqLevel, itemType = itemType,
         itemSubType = itemSubType, maxStack = maxStack, equipLoc = equipLoc or "", sellPrice = sellPrice,
         classID = classID, subClassID = subClassID, family = itemFamily(itemID) or 0,
+        starts = startsQuest(itemID),
     }
     infoCache[link] = s
     return s
@@ -303,6 +318,7 @@ local function fillRec(rec, bag, slot, family)
     local isQ, questID, active = questInfo(bag, slot)
     rec.isQuest = isQ or rec.classID == 12
     rec.questID, rec.questActive = questID, active
+    rec.startsQuest = ((questID and not active) or (s and s.starts and not active)) and true or false
     rec.isNew = isNewItem(bag, slot)
     rec.isJunk = (rec.quality == 0) and not rec.noValue
     return true

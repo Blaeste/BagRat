@@ -33,6 +33,7 @@ local function Now() return GetTime and GetTime() or 0 end
 ---------------------------------------------------------------------------------------------------
 local Win = {}
 Win.__index = Win
+Win.SIDE, Win.FOOT = SIDE, FOOT
 
 function Win:Bags()
     if self.which == "bank" then return BR.BankBags and BR:BankBags() or {} end
@@ -50,17 +51,25 @@ function Win:IsShown() return self.frame:IsShown() end
 function Win:IsMouseOver() return self.frame:IsVisible() and self.frame:IsMouseOver() or false end
 
 -- taille du contenu : la fenêtre s'adapte ; au-delà de la hauteur d'écran, défilement
-function Win:SetContentSize(w, h)
+function Win:SetContentSize(w, h, again)
     local f = self.frame
     local fs = max(0.05, f:GetEffectiveScale() or 1)
     local screenH = (UIParent:GetHeight() or 768) * (UIParent:GetEffectiveScale() or 1) / fs
-    local maxH = max(160, floor(screenH - TOP - FOOT - 120))
-    local view = min(max(h, 37), maxH)
+    local foot = FOOT + (self.extra or 0)                  -- pied + bande de suivi
+    local maxH = max(160, floor(screenH - TOP - foot - 120))
     local scrolling = h > maxH
     self.content:SetSize(max(w, 1), max(h, 1))
-    local width = max(MIN_W, w + SIDE * 2 + (scrolling and 14 or 0))
-    f:SetSize(width, TOP + view + FOOT + 6)
-    self.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -SIDE - (scrolling and 14 or 0), FOOT + 4)
+    -- la barre de recherche garde au moins 120 px à côté des boutons
+    local width = max(MIN_W, 62 + 120 + 8 + (self.header:GetWidth() or 0) + SIDE, w + SIDE * 2 + (scrolling and 14 or 0))
+    local extra = BR.Track and BR.Track:Place(self, width - SIDE * 2) or 0
+    if extra ~= (self.extra or 0) and not again then     -- un seul recalcul : hauteur et défilement dépendent l'un de l'autre
+        self.extra = extra
+        return self:SetContentSize(w, h, true)
+    end
+    local view = min(max(h, 37), maxH)
+    f:SetSize(width, TOP + view + foot + 6)
+    self.scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -SIDE - (scrolling and 14 or 0), foot + 4)
+    self.bar:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -SIDE, foot + 18)
     local range = max(0, h - view)
     self.bar:SetMinMaxValues(0, range)
     self.bar:SetShown(scrolling)
@@ -87,6 +96,7 @@ function Win:UpdateFooter()
         self.money:SetText(GetMoneyString and GetMoneyString(m, true) or GetCoinTextureString and GetCoinTextureString(m) or tostring(m))
     end
     self:UpdateBagBar(bags)
+    if BR.Track then BR.Track:Update(self) end
 end
 
 -- barre des sacs : une icône par sac / onglet ; jamais de « ? » (repli 134400)
@@ -342,7 +352,19 @@ local function Build(which)
     search:SetPoint("TOPLEFT", f, "TOPLEFT", 62, -31)
     search:SetPoint("RIGHT", header, "LEFT", -8, 0)
     search:SetAutoFocus(false)
-    if search.Instructions then search.Instructions:SetText(L["Rechercher (q:épique, ilvl>=60…)"]) end
+    if search.Instructions then                    -- toujours UNE ligne, même dans une petite fenêtre
+        local t = search.Instructions
+        t:SetText(L["Rechercher…"])
+        if t.SetWordWrap then t:SetWordWrap(false) end
+        if t.SetMaxLines then t:SetMaxLines(1) end
+    end
+    search:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["Rechercher…"], 1, 0.82, 0)
+        GameTooltip:AddLine(L["q:épique   ilvl>=60   t:armure   s:tête"], 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    search:HookScript("OnLeave", function() GameTooltip:Hide() end)
     search:HookScript("OnTextChanged", function(self)
         local t = self:GetText() or ""
         if t ~= UI.searchText then UI:SetSearch(t) end

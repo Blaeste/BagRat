@@ -15,7 +15,7 @@ local function Say(msg) if BR.Print then BR.Print(msg) end end
 ---------------------------------------------------------------------------
 -- Réglages : { titre, clé, { {valeur, libellé}, ... }, largeur d'un choix } (titres et libellés passés dans L[])
 ---------------------------------------------------------------------------
-local W, H = 620, 470
+local W, H = 620, 525
 local TOP = -34
 local COL_W = (W - 9 * 2 - 8) / 2
 
@@ -35,9 +35,13 @@ local DISPLAY_CHECKS = {
     { "Cacher les objets de quête dans un tiroir", "questDrawer" },
     { "Cacher les clés dans un tiroir", "keyDrawer" },
     { "Icônes : vendre, désenchanter, enchères", "saleIcons" },
+    { "Séparer ce qui est à vendre (HV, marchand, désench.)", "saleSections" },
+    { "Objets de quête : à garder ou plus utiles", "questVerdict" },
+    { "Suivi en bas du sac (monnaies, clic molette)", "showTracking" },
 }
 local SORT_CHECKS = {
     { "Sens inverse (places libres en premier)", "reverseSort" },
+    { "Bruit de rat pendant le tri", "ratSound" },
     { "Le rat signale les gris (une fois par session)", "junkHello" },
 }
 local GENERAL_CHECKS = {

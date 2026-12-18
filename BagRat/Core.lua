@@ -6,7 +6,7 @@ local L = ns.L
 local BR = {}
 ns.BR = BR
 
-BR.VERSION = "0.2.0"
+BR.VERSION = "0.2.1"
 BR.IsForever = (WOW_PROJECT_ID == 18)
 BR.atBank = false
 BR.atMerchant = false
@@ -179,7 +179,7 @@ BR.DEFAULTS = {
         columns = 10, iconSize = 37, scale = 1,
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,
-        questDrawer = false, keyDrawer = false, saleIcons = true,
+        questDrawer = false, keyDrawer = false, saleIcons = true, saleSections = false, questVerdict = true, ratSound = true, showTracking = true,
         showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
         collapsed = {},
         pos = {},
@@ -211,6 +211,7 @@ local CHAR_DEFAULTS = {
     bank = { tabs = {} },
     lockedSlots = {},
     lockedItems = {},
+    tracked = {},                       -- { itemID, ... } objets suivis en bas du sac
     place = {},                         -- [itemID] = catégorie choisie par le joueur
     order = {},                         -- [catégorie] = { itemID, ... } ordre choisi
     pins = { inventory = {}, bank = {} },  -- [itemID] = { key, index } : place d'un objet verrouillé (vue catégories)
@@ -366,6 +367,7 @@ ev.ITEM_LOCK_CHANGED = function(bag, slot)
     if slot then BR:Fire("ITEM_LOCK", bag, slot) end   -- slot nil = emplacement d'équipement : pas pour nous
 end
 
+ev.CURRENCY_DISPLAY_UPDATE = function() BR:Fire("CURRENCY") end
 ev.CURSOR_CHANGED = function() BR:Fire("CURSOR") end
 ev.BAG_UPDATE_COOLDOWN = function() BR:Fire("COOLDOWNS") end
 ev.BAG_NEW_ITEMS_UPDATED = function() BR:Fire("NEW_ITEMS") end
@@ -375,7 +377,7 @@ ev.PLAYER_MONEY = function()
     BR:Fire("MONEY")
 end
 
-local function questChanged() BR:MarkAllDirty(true) end
+local function questChanged() BR:MarkAllDirty(true); BR:Fire("QUESTS") end
 ev.QUEST_ACCEPTED = questChanged
 ev.QUEST_REMOVED = questChanged
 -- (pas UNIT_QUEST_LOG_CHANGED : il tombe à chaque progression de quête, donc à chaque monstre tué en quête ;
@@ -406,7 +408,7 @@ end
 ev.PLAYER_REGEN_DISABLED = function() BR.inCombat = true; BR:Fire("COMBAT", true) end
 ev.PLAYER_REGEN_ENABLED = function() BR.inCombat = false; BR:Fire("COMBAT", false) end
 
-ev.PLAYER_LOGOUT = function() if BR.char and time then BR.char.updated = time() end end
+ev.PLAYER_LOGOUT = function() BR:Fire("LOGOUT"); if BR.char and time then BR.char.updated = time() end end
 
 BR.events = ev   -- visible pour les tests
 

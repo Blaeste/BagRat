@@ -573,7 +573,7 @@ G.C_Container = {
     GetContainerItemID = function(bag, slot) local x = S:Get(bag, slot); return x and x.id end,
     GetContainerItemQuestInfo = function(bag, slot)
         local x = S:Get(bag, slot)
-        return { isQuestItem = x and x.quest or false, questID = nil, isActive = false }
+        return { isQuestItem = x and x.quest or false, questID = x and x.questID or nil, isActive = false }
     end,
     GetContainerItemCooldown = function() return 0, 0, 0 end,
     GetBagName = function(bag) local b = S.bags[bag]; return b and b.link and S.items[b.link] and S.items[b.link][1] end,
@@ -694,7 +694,14 @@ G.C_Item = {
     GetItemNameByID = function(x) local it = S.items[IdFrom(x)]; return it and it[1] end,
     GetItemIconByID = function(x) local it = S.items[IdFrom(x)]; return it and it[12] end,
     GetItemMaxStackSizeByID = function(x) local it = S.items[IdFrom(x)]; return it and it[7] end,
-    GetItemCount = function() return 1 end,
+    GetItemCount = function(id)                        -- sacs portés seulement, comme le jeu par défaut
+        local n = 0
+        for bag = 0, 5 do
+            local b = S.bags[bag]
+            if b then for _, x in pairs(b.slots) do if x.id == id then n = n + x.count end end end
+        end
+        return n
+    end,
     IsItemDataCachedByID = function(x) return not S.itemsUncached[IdFrom(x)] end,
     RequestLoadItemDataByID = noop,
     GetItemClassInfo = function(c) return ({ [0] = "Consommable", [2] = "Arme", [4] = "Armure", [7] = "Artisanat" })[c] end,
@@ -719,7 +726,7 @@ G.C_Bank = {
 G.C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(t) return (t == 8 and S.atBank) or (t == 5 and S.atMerchant) end }
 G.C_CVar = { GetCVar = function() return nil end, SetCVar = noop, GetCVarBool = function() return false end, SetCVarBitfield = noop }
 G.GetCVar, G.SetCVar, G.GetCVarBool = G.C_CVar.GetCVar, G.C_CVar.SetCVar, G.C_CVar.GetCVarBool
-G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.2.0" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
+G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.2.1" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
 G.GetAddOnMetadata = G.C_AddOns.GetAddOnMetadata
 G.C_Timer = {
     After = function(sec, fn) S:After(sec, fn) end,

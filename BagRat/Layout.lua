@@ -38,10 +38,9 @@ Layout.FREE_LABEL = {
 
 -- tiroir d'un objet : "quest", "keys" ou nil
 function Layout.DrawerOf(rec)
-    if rec.isQuest or rec.classID == 12 then return "quest" end
+    if rec.isQuest or rec.questID or rec.startsQuest or rec.classID == 12 then return "quest" end
     if rec.classID == 13 then return "keys" end
 end
-local DRAWER_LABEL = { quest = "Quête", keys = "Clés" }
 
 --[[ Layout.Build(o) -> plan
 o = {
@@ -52,6 +51,7 @@ o = {
   categories = { {key=, label=}, ... }                 -- ordre d'affichage
   collapsed  = { [key] = true }
   drawers    = { quest = true, keys = true } ou nil    -- tiroirs : à part dans les deux vues, fermés à l'ouverture
+  saleOf     = function(rec, locked) -> clé ou nil     -- sections « à vendre » ; saleSections = { {key=, label=}, ... }
   open       = { [key] = true } ou nil                 -- tiroirs ouverts par le joueur
   isLocked   = function(bag, slot, itemID) ou nil      -- un objet verrouillé ne change jamais de place
   place      = { [itemID] = key }, order = { [key] = { itemID, ... } } ou nil   -- choix du joueur
@@ -77,7 +77,7 @@ function Layout.Build(o)
             local d = pulled[key]
             if not d then d = { ids = {} }; pulled[key] = d end
             d.ids[#d.ids + 1] = id
-            if rec and rec.questID and not rec.questActive then d.bang = true end
+            if rec and rec.startsQuest then d.bang = true end
         end
         for _, bag in ipairs(o.bags) do
             local info = getBag(bag)
@@ -101,8 +101,13 @@ function Layout.Build(o)
                 local ids = sec.ids
                 for slot = 1, info.size do
                     local rec = info.slots and info.slots[slot]
-                    local d = rec and not sec.special and Layout.DrawerOf(rec)
-                    if d and drawers[d] and not (isLocked and isLocked(bag, slot, rec.itemID)) then
+                    local d
+                    if rec and (not sec.special or info.kind == "reagent")
+                        and not (isLocked and isLocked(bag, slot, rec.itemID)) then
+                        d = Layout.DrawerOf(rec)
+                        if not (d and drawers[d]) then d = o.saleOf and o.saleOf(rec) end
+                    end
+                    if d then
                         Pull(d, Id(bag, slot), rec)
                     else
                         ids[#ids + 1] = Id(bag, slot)
@@ -113,12 +118,15 @@ function Layout.Build(o)
         end
         local at = general and 1 or 0
         for i, sec in ipairs(secs) do if sec == general then at = i end end
-        for _, key in ipairs({ "quest", "keys" }) do     -- juste sous le grand sac
+        local parts = { { key = "quest", label = "Quête" }, { key = "keys", label = "Clés" } }
+        for _, p in ipairs(o.saleSections or {}) do parts[#parts + 1] = p end
+        for _, part in ipairs(parts) do                  -- juste sous le grand sac
+            local key = part.key
             local d = pulled[key]
             if d then
                 local folded = Folded(key)
                 at = at + 1
-                table.insert(secs, at, { key = key, label = DRAWER_LABEL[key], labelIsKey = true, header = true,
+                table.insert(secs, at, { key = key, label = part.label, labelIsKey = true, header = true,
                     collapsed = folded, count = #d.ids, ids = folded and {} or d.ids, bang = d.bang })
             end
         end
@@ -128,6 +136,7 @@ function Layout.Build(o)
     -- vue catégories
     local byKey, known = {}, {}
     for _, c in ipairs(o.categories) do known[c.key] = true end
+    for _, c in ipairs(o.saleSections or {}) do known[c.key] = true end
     local free, freeOrder = {}, {}
     local sticky, categorize = o.sticky, o.categorize
     local place, order, pins = o.place or {}, o.order or {}, o.pins or {}
@@ -145,11 +154,16 @@ function Layout.Build(o)
                     local locked = isLocked and isLocked(bag, slot, rec.itemID)
                     local pin = locked and pins[rec.itemID]
                     local key = pin and pin.key or place[rec.itemID]
+                    if key and not known[key] then key, pin = nil, nil end   -- section coupée dans les options
+                    local sale = not key and o.saleOf and o.saleOf(rec, locked)
                     local d = Layout.DrawerOf(rec)
                     if key then
                         if sticky then sticky[id] = nil end
                     elseif d and drawers[d] then
                         key = d
+                    elseif sale then
+                        key = sale
+                        if sticky then sticky[id] = nil end
                     elseif locked then
                         key = categorize(rec, true)      -- jamais dans « Nouveaux » : il bougerait plus tard
                     elseif sticky and sticky[id] and sticky[id] == rec.itemID then
@@ -159,7 +173,7 @@ function Layout.Build(o)
                         if sticky then sticky[id] = (key == "new") and rec.itemID or nil end
                     end
                     if not known[key] then key = known.misc and "misc" or key end
-                    if rec.questID and not rec.questActive then bang[key] = true end
+                    if rec.startsQuest then bang[key] = true end
                     local list = byKey[key]
                     if not list then list = {}; byKey[key] = list end
                     if pin then
@@ -221,6 +235,7 @@ function Layout.Build(o)
         end
     end
     for _, c in ipairs(o.categories) do add(c.key, c.label) end
+    for _, c in ipairs(o.saleSections or {}) do add(c.key, c.label) end
     for key in pairs(byKey) do add(key, key) end                  -- clé inconnue sans « misc » : jamais perdue
     if #freeOrder > 0 then
         -- « normal » d'abord, puis les sacs spéciaux dans l'ordre physique
@@ -247,7 +262,7 @@ end
 function Layout.CapturePins(plan, ids, pins)
     if not plan or plan.view == "single" then return end
     for _, sec in ipairs(plan.sections) do
-        if sec.all and sec.key ~= "new" then
+        if sec.all and sec.key ~= "new" and not sec.key:find("^sale_") then   -- verrouillé = plus à vendre
             for i, id in ipairs(sec.all) do
                 local itemID = plan.items[id]
                 if ids[itemID] and not pins[itemID] then pins[itemID] = { key = sec.key, index = i } end
@@ -409,6 +424,8 @@ local function BuildFor(win)
         collapsed = s.collapsed,
         sticky = win.sticky,
         drawers = Layout.Drawers(), open = win.open,
+        saleSections = s.saleSections and BR.Sale and BR.Sale.SECTIONS or nil,
+        saleOf = s.saleSections and BR.Sale and function(rec, locked) return BR.Sale:SectionOf(rec, locked) end or nil,
         isLocked = BR.Locks and function(bag, slot, itemID) return BR.Locks:IsLocked(bag, slot, itemID) end,
         place = BR.char and BR.char.place, order = BR.char and BR.char.order,
         pins = BR.char and BR.char.pins and BR.char.pins[win.which],
