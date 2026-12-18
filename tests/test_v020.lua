@@ -64,12 +64,31 @@ BR.Locks:Toggle(0, other)
 local idA, idB = S:Get(0, 1).id, S:Get(0, other).id
 drag(0, 1, 0, other)
 check(BR.char.lockedSlots["0:1"] == idB and BR.char.lockedSlots["0:" .. other] == idA, "deux cadenas échangés")
--- objet consommé : la place reste gardée, sans suivre un vieil objet identique
+-- objet consommé : le cadenas s'en va, sans suivre un vieil objet identique
 BR.Locks:Clear()
 S:Put(3, 1, 2140, 1); changed(3); S:Advance(3)
 BR.Locks:Toggle(3, 1)
 S.bags[3].slots[1] = nil; changed(3)
-check(BR.Locks:IsSlotLocked(3, 1) and BR.Locks:Count() == 1, "objet parti : le cadenas garde la place")
+check(BR.Locks:Count() == 1, "pas retiré tout de suite (déplacement en cours ?)")
+S:Advance(3)
+check(BR.Locks:Count() == 0 and not BagRatBag3Item1.brLock:IsShown(), "objet parti : plus de cadenas sur du vide")
+-- pile verrouillée versée sur une autre : le cadenas suit
+S:Put(3, 1, 2447, 3); S:Put(3, 2, 2447, 4); changed(3); S:Advance(3)
+BR.Locks:Toggle(3, 1); drag(3, 1, 3, 2); S:Advance(3)
+check(BR.Locks:IsSlotLocked(3, 2) and BR.Locks:Count() == 1, "pile fusionnée : le cadenas suit")
+-- cadenas orphelins de la 0.2.1 : nettoyés après la connexion, mais jamais si les sacs ne sont pas encore chargés
+do
+    local old = BagRatDB; BR.Locks:Clear(); BR.char.lockedSlots["3:9"] = 2140; BR.char.lockedSlots["6:40"] = 2140
+    local real = C_Container.GetContainerItemID
+    BR.char.lockedSlots["0:1"] = S:Get(0, 1) and S:Get(0, 1).id or nil
+    C_Container.GetContainerItemID = function() return nil end
+    BR.Locks:Clean(); check(BR.char.lockedSlots["3:9"], "sacs pas encore chargés : on ne touche à rien")
+    C_Container.GetContainerItemID = real
+    BR = fresh(nil, old); S:Advance(10)
+    check(not BR.char.lockedSlots["3:9"], "cadenas orphelin retiré")
+    check(BR.char.lockedSlots["6:40"], "banque fermée : ses cadenas attendent")
+    BR.UI:Show("inventory"); BR.UI:SetView("single")
+end
 -- ancien format 0.1.0 (true) : converti
 BR.Locks:Clear(); BR.char.lockedSlots["0:1"] = true; changed(0)
 check(BR.char.lockedSlots["0:1"] == S:Get(0, 1).id, "verrou 0.1.0 converti")

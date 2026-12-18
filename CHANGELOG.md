@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Fixed padlocks left on empty slots: when a locked item is used, sold or equipped, its padlock goes away. Empty slots can no longer be locked.
+- When a locked stack is merged into another one, the padlock follows.
+
 ## 0.2.1
 
 - New option: separate sections for what to sell at the auction house, to a vendor, or disenchant, in both views.

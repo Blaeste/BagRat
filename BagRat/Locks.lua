@@ -1,5 +1,5 @@
 -- Bag Rat : emplacements et objets verrouillés (le tri ne les touche pas, la vente non plus).
--- Données : BR.char.lockedSlots["bag:slot"] = itemID (true = place vide), BR.char.lockedItems[itemID] = true (propres à CE personnage).
+-- Données : BR.char.lockedSlots["bag:slot"] = itemID, BR.char.lockedItems[itemID] = true (propres à CE personnage).
 local ADDON, ns = ...
 local BR = ns.BR
 local L = ns.L
@@ -72,7 +72,11 @@ function Locks:Toggle(bag, slot, byItem)
     elseif itemID and items[itemID] then
         items[itemID] = nil
     else
-        slots[key] = itemID or true
+        if not itemID then
+            if BR.Print then BR.Print(L["Rien à verrouiller ici : la place est vide."]) end
+            return
+        end
+        slots[key] = itemID
     end
     if BR.Fire then BR:Fire("LOCKS_CHANGED", bag, slot) end
 end
@@ -90,10 +94,12 @@ end
 -- Le cadenas suit son objet : quand le joueur déplace un objet verrouillé, le verrou va avec lui.
 -- Appelé par le cœur après chaque lecture des sacs, avant l'affichage. Un objet parti d'un côté et arrivé de l'autre
 -- peut tomber dans deux lots différents : on accepte une arrivée vieille de FOLLOW secondes.
--- Objet consommé, vendu ou équipé : le cadenas garde la place.
+-- Pile verrouillée versée sur une autre : le cadenas passe sur la pile qui a grossi.
+-- Objet consommé, vendu ou équipé : le cadenas s'en va (Clean), jamais de cadenas sur une place vide.
 ---------------------------------------------------------------------------
 local FOLLOW = 2
-local seen, known, arrived = {}, {}, {}
+local seen, known, arrived, counts = {}, {}, {}, {}
+local cleaning = false
 
 function Locks:Follow(dirty)
     local slots = Store(true)
@@ -107,7 +113,10 @@ function Locks:Follow(dirty)
             if seen[key] ~= id then
                 seen[key] = id
                 arrived[key] = known[bag] and now or nil      -- première lecture : rien ne vient « d'arriver »
+            elseif id and (rec.count or 1) > (counts[key] or 1) then
+                arrived[key] = now                            -- la pile a grossi
             end
+            counts[key] = id and rec.count or nil
         end
         if info and info.size > 0 then known[bag] = true end
     end
@@ -146,7 +155,40 @@ function Locks:Follow(dirty)
         end
     end
     if moved and BR.Fire then BR:Fire("LOCKS_CHANGED") end
+    if not cleaning and BR.After then
+        cleaning = true
+        BR:After(FOLLOW + 0.2, function() cleaning = false; Locks:Clean() end)
+    end
 end
+
+-- retire les cadenas des places vides. Lecture directe du jeu ; un sac pas encore chargé ou hors de portée est laissé tel quel.
+function Locks:Clean()
+    local slots = Store(true)
+    if not (slots and C_Container and C_Container.GetContainerItemID) then return end
+    local loaded = false                                  -- à la connexion, tous les sacs peuvent paraître vides un instant
+    for _, bag in ipairs(BR:InventoryBags()) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            if C_Container.GetContainerItemID(bag, slot) then loaded = true; break end
+        end
+        if loaded then break end
+    end
+    if not loaded then return end
+    local gone
+    for key in pairs(slots) do
+        local bag, slot = key:match("^(%-?%d+):(%d+)$")
+        bag, slot = tonumber(bag), tonumber(slot)
+        if bag and (not BR:IsBankBag(bag) or BR.atBank) and slot <= (C_Container.GetContainerNumSlots(bag) or 0)
+            and not C_Container.GetContainerItemID(bag, slot) then
+            gone = gone or {}
+            gone[#gone + 1] = key
+        end
+    end
+    if not gone then return end
+    for _, key in ipairs(gone) do slots[key] = nil end
+    if BR.Fire then BR:Fire("LOCKS_CHANGED") end
+end
+
+if BR.On then BR:On("LOGIN", function() BR:After(8, function() Locks:Clean() end) end) end   -- restes de la 0.2.1
 
 function Locks:Count()
     local slots, items = Store(false)

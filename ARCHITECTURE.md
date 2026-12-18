@@ -111,7 +111,7 @@ BagRatDB = {
 ```
 Structure **V2** (écrite dès la V1, pas encore affichée) : `BagRatDB.chars[realm][name] = { class, faction, level, money,
 updated = time(), bags = { [bag] = { size, family, link, items = { [slot] = "itemID;count" ou lien court } } },
-bank = { [bag] = {...} , tabs = { {ID, name, icon} } }, lockedSlots = { ["bag:slot"] = itemID (true = place vide) }, lockedItems = { [itemID] = true } }`.
+bank = { [bag] = {...} , tabs = { {ID, name, icon} } }, lockedSlots = { ["bag:slot"] = itemID }` (0.2.2 : jamais sur une place vide, voir `Locks:Clean`)`, lockedItems = { [itemID] = true } }`.
 Les verrous de **ce** personnage vivent dans `BR.char.lockedSlots / lockedItems` (codeur 3 les lit/écrit).
 
 **Regroupement des événements (anti-figement)** — c'est le cœur de la promesse « ne fige pas le jeu » :

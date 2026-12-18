@@ -44,7 +44,10 @@ assert(BR.char.lockedSlots["0:1"] == nil, "pas de verrou d'emplacement ajouté e
 Locks:Toggle(0, 4, true)
 assert(Locks:Count() == 0)
 
--- emplacement vide verrouillé
+-- emplacement vide : refusé
+Locks:Toggle(1, 4)
+assert(Locks:Count() == 0, "pas de cadenas sur du vide")
+items["1:4"] = 300
 Locks:Toggle(1, 4)
 assert(Locks:IsLocked(1, 4, nil))
 

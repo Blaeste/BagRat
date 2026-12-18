@@ -122,3 +122,4 @@ EN["Garder ou jeter ? Il faut Questie pour le savoir."] = "Keep or toss? Questie
 EN["Bruit de rat pendant le tri"] = "Rat noises while sorting"
 EN["Suivi en bas du sac (monnaies, clic molette)"] = "Tracking bar (currencies, middle-click)"
 EN["Clic molette : ne plus suivre."] = "Middle-click: stop tracking."
+EN["Rien à verrouiller ici : la place est vide."] = "Nothing to lock here: the slot is empty."
