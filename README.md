@@ -4,17 +4,15 @@
 
 <h1 align="center">Bag Rat</h1>
 
-<p align="center"><b>All-in-one Bags, Bank &amp; Sort</b></p>
+<p align="center"><b>All-in-one Bags, Bank &amp; Sort for WoW Forever</b></p>
 
 <p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.3.0</p>
 
 ---
 
-**Bag Rat** replaces your bags and your bank with one window sorted into categories: gear, consumables, trade goods, quest items, greys and new loot. Search by name, quality, item level or slot, lock the slots you want the sort to leave alone, and sell your greys in one click. Your rat keeps an eye on the free space.
+**Bag Rat** is a bag addon for World of Warcraft (WoW Forever). It replaces your bags, your bank and your guild bank with one clean inventory window: everything in one bag, or sorted into categories. Search, sort fast, lock the items you want to keep, and see at a glance what to sell. Your rat keeps an eye on the free space.
 
 It is built for WoW Forever first: the character bank tabs, quivers, ammo pouches, soul bags, profession bags and the reagent bag are all read correctly.
-
-![Before and after](gallery/br-1-avant-apres.png)
 
 ## Features
 
@@ -30,17 +28,13 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 - **Sell icons**: a coin on greys. If you use Hammer & Dust, also a coin, a disenchant icon or an auction gavel on what is worth it. Without it, Bag Rat works just the same.
 - **Fast, safe sorting**: Bag Rat sends independent moves together. It never puts an item into a special bag that can't hold it, stops in combat, and never loops forever.
 - **Lock slots or items**: turn on lock mode (padlock button), click a slot to lock it, Shift+click to lock that item everywhere. Locked items are never moved by the sort and never sold. Move one by hand and its padlock follows.
+- **Guild bank** (new): the same views, search, colors and sort, one tab at a time, following your rank's rights. Sorting a tab asks for a second click, because the whole guild sees the result. Money, log and tab purchase stay in the game window, one click away.
+- **Are you sure?**: Bag Rat asks before you sell a locked item to a vendor. With Hammer & Dust, it also asks when the item is better off at the auction house or disenchanted, and the other way round.
 - **Bank**: the same window style and the same search, with the right icons for the bank tabs (no more "?"). One button deposits your reagents.
 - **Greys**: greyed out in the bags. At a merchant, one button sells them. Bag Rat never sells on its own and never deletes anything.
 - **New items** glow until you hover them (can be turned off). Free space is always visible, with a small rat on the gauge.
 - **Looks like the game**: metal frame, dark stone, gold titles. Movable windows that stay on screen.
 - **No taint**: item buttons use the game's own secure template, and nothing protected runs in combat.
-
-![Categories](gallery/br-2-categories.png)
-
-![One-bag view](gallery/br-3-sac-unique.png)
-
-![Search: q:epic](gallery/br-4-recherche.png)
 
 ## Installation
 
@@ -54,7 +48,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 | --- | --- |
 | `/bagrat` or `/br` | Open / close your bags |
 | `/bagrat options` | Settings |
-| `/bagrat sort` / `/bagrat sort bank` | Sort your bags / your bank |
+| `/bagrat sort`, `sort bank`, `sort guild` | Sort your bags, your bank or the guild bank tab |
 | `/bagrat stats` | Layout timings (to check nothing is slow) |
 | `/bagrat reset` | Window positions and scale back to default |
 | `/bagrat reset locks` | Remove every lock |
@@ -62,6 +56,9 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 ## Known limits
 
 - Version 0.3.0 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
+- The guild bank is brand new and has not been tested much in game yet: please report any issue.
+- Dragging an item onto the merchant window sells it without a question, only right-click is covered.
+- If Bagnon or another bag addon is enabled, Bag Rat leaves it your bags, bank and guild bank. Open Bag Rat with `/br`, or disable the other addon.
 - Account bank and buying bank tabs are not handled yet: use the game's bank for those.
 
 ## Privacy
