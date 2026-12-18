@@ -8,7 +8,7 @@ ne modifie jamais le fichier d'un autre codeur.
 ## Faits Forever vérifiés (cache BagBrother de l'utilisateur, lecture seule)
 
 - Sacs portés : `0` (sac à dos) à `NUM_TOTAL_EQUIPPED_BAG_SLOTS` (= 5 sur ce client ; le sac 5 existe, 14 places).
-  Repli : `NUM_BAG_SLOTS`. Trousseau : `KEYRING_CONTAINER` seulement si `HasKey and HasKey()`.
+  Repli : `NUM_BAG_SLOTS`. Trousseau : `BR:Keyring()` (**-1 sur Forever**, le numéro de l'ancienne banque), si `HasKey()` ou s'il contient une clé.
 - **Banque = onglets modernes** : le sac `6` est « Onglet 1 » (48 places, `bankType 0`). Aucun objet dans `BANK_CONTAINER (-1)`.
   Liste des onglets : `C_Bank.FetchPurchasedBankTabData(Enum.BankType.Character)` → `{ID, name, icon, depositFlags}`.
   Repli si l'API manque : anciens sacs `BANK_CONTAINER` + `NUM_BANKBAGSLOTS`. Toujours **détecter** (`if C_Bank and C_Bank.X then`).
@@ -98,7 +98,7 @@ BagRatDB = {
     view = "categories",      -- ou "single" (sac unique)
     showNew = true,           -- surbrillance des nouveaux objets
     dimJunk = true,           -- gris grisés
-    sortMode = "auto",        -- "auto" (tri Bag Rat si verrous, sinon serveur) | "addon" | "server"
+    sortMode = "addon",       -- "addon" (tri Bag Rat) | "server" (tri du jeu, seulement sans verrou)
     reverseSort = false,
     columns = 10, iconSize = 37, scale = 1,
     lang = "auto", minimap = true, minimapAngle = 200,
@@ -111,7 +111,7 @@ BagRatDB = {
 ```
 Structure **V2** (écrite dès la V1, pas encore affichée) : `BagRatDB.chars[realm][name] = { class, faction, level, money,
 updated = time(), bags = { [bag] = { size, family, link, items = { [slot] = "itemID;count" ou lien court } } },
-bank = { [bag] = {...} , tabs = { {ID, name, icon} } }, lockedSlots = { ["bag:slot"] = true }, lockedItems = { [itemID] = true } }`.
+bank = { [bag] = {...} , tabs = { {ID, name, icon} } }, lockedSlots = { ["bag:slot"] = itemID (true = place vide) }, lockedItems = { [itemID] = true } }`.
 Les verrous de **ce** personnage vivent dans `BR.char.lockedSlots / lockedItems` (codeur 3 les lit/écrit).
 
 **Regroupement des événements (anti-figement)** — c'est le cœur de la promesse « ne fige pas le jeu » :
@@ -235,7 +235,7 @@ Stockage : `BR.char.lockedSlots["bag:slot"]`, `BR.char.lockedItems[itemID]`. Apr
 - **Exécuteur** : un mouvement à la fois (`C_Container.PickupContainerItem` ×2), attend que les deux emplacements soient
   déverrouillés ; sécurités : arrêt au combat, plafond de mouvements (2 × nombre d'emplacements), délai max 20 s,
   arrêt si aucun progrès sur 2 passes, refus si le curseur tient déjà un objet, `ClearCursor()` à la fin. Message de fin.
-- **Mode** : `sortMode="auto"` → tri serveur (`C_Container.SortBags`) s'il n'y a aucun verrou, sinon tri Bag Rat.
+- **Mode** : `sortMode="addon"` (défaut) → tri Bag Rat. `"server"` → `C_Container.SortBags`, seulement sans verrou.
   Le tri serveur n'est jamais relancé automatiquement (un clic = un appel ; anti-rebond 3 s). Banque : idem avec les API banque.
 - Bouton d'en-tête « Trier » (inventaire et banque), clic droit = menu court : sens inverse.
 
@@ -255,3 +255,13 @@ Stockage : `BR.char.lockedSlots["bag:slot"]`, `BR.char.lockedItems[itemID]`. Apr
 
 ## Leader
 `BagRat.toc`, `Locale.lua`, `Theme.lua` (copie), logos, README, CHANGELOG, simulateur `tools/sim/`, `tools/run_tests.py`, maquettes.
+
+## Ajouts 0.2.0
+
+- **Tri** : `Sort:Plan` décompose chaque cycle en deux séries d'échanges indépendants ; chaque mouvement porte le contenu attendu
+  (`id, count, toID, toCount`). L'exécuteur lance d'un coup tous ceux qui sont prêts (20 au plus par vérification).
+- **Verrous** : `Locks:Follow(dirty)`, appelé par `BR:Flush` avant `BAGS_CHANGED`, déplace le verrou avec son objet (arrivée de moins de 2 s).
+- **Place choisie** : `BR.char.place[itemID]`, `BR.char.order[catégorie]`, `BR.char.pins[fenêtre][itemID] = { key, index }` (objets verrouillés).
+  Logique pure dans `Layout.Move / Hit / CapturePins`, calque de dépôt dans `Drop.lua` (aucun bouton du jeu modifié).
+- **Tiroirs** : réglages `questDrawer`, `keyDrawer` ; ouverts dans `win.open`, vidé à la fermeture de la fenêtre.
+- **Icônes de vente** : `Sale:Mark(rec, locked)` lit `_G.HammerAndDust` s'il existe (`DE:Compare`, `IsExcluded`), sous `pcall`.

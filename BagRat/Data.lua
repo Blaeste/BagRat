@@ -49,7 +49,7 @@ end
 -- type d'un sac à partir de son numéro et de sa famille
 function Data:KindOf(bag, family)
     if bag == (BACKPACK_CONTAINER or 0) then return "backpack" end
-    if KEYRING_CONTAINER and bag == KEYRING_CONTAINER then return "keyring" end
+    if BR.Keyring and bag == BR:Keyring() then return "keyring" end
     if bag == 5 and reagentBagIndex() == 5 then return "reagent" end
     family = tonumber(family) or 0
     if family ~= 0 and band then
@@ -68,6 +68,7 @@ end
 local C = C_Container or {}
 
 local function numSlots(bag)
+    if BR.Keyring and bag == BR:Keyring() then return BR:KeyringSize() end
     if C.GetContainerNumSlots then return C.GetContainerNumSlots(bag) or 0 end
     return 0
 end
@@ -383,7 +384,7 @@ function Data:FreeSpace(list)
             for slot = 1, info.size do
                 if not info.slots[slot] then f = f + 1 end
             end
-            free, total = free + f, total + info.size
+            if info.kind ~= "keyring" then free, total = free + f, total + info.size end   -- on n'y range que des clés
             local k = byKind[info.kind]
             if not k then k = { free = 0, total = 0 }; byKind[info.kind] = k end
             k.free, k.total = k.free + f, k.total + info.size

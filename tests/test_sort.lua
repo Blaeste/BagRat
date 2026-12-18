@@ -427,10 +427,10 @@ do
     BR.Sort:Start("inventory")
     assert(not BR.Sort:IsRunning(), "combat : ne doit pas démarrer")
 
-    -- mode auto sans verrou : tri serveur, un clic = un appel, anti-rebond 3 s
+    -- mode serveur sans verrou : tri serveur, un clic = un appel, anti-rebond 3 s
     Setup()
     BR.char.lockedSlots = {}
-    BR.db.settings.sortMode = "auto"
+    BR.db.settings.sortMode = "server"
     local calls = 0
     C_Container.SortBags = function() calls = calls + 1 end
     BR.Sort:Run("inventory")
@@ -439,11 +439,11 @@ do
     clock = clock + 3.1
     BR.Sort:Run("inventory")
     assert(calls == 2, "après 3 s, nouvel appel permis")
-    -- auto avec un verrou : tri Bag Rat, jamais le serveur
+    -- serveur avec un verrou : tri Bag Rat, jamais le serveur
     BR.char.lockedSlots["0:2"] = true
     clock = clock + 5
     BR.Sort:Run("inventory")
-    assert(calls == 2 and BR.Sort:IsRunning(), "auto + verrou : doit utiliser le tri Bag Rat")
+    assert(calls == 2 and BR.Sort:IsRunning(), "serveur + verrou : doit utiliser le tri Bag Rat")
     Pump()
-    assert(GAME[0].slots[2].id == 102 and GAME[0].slots[2].n == 5, "auto + verrou : la pile verrouillée a changé")
+    assert(GAME[0].slots[2].id == 102 and GAME[0].slots[2].n == 5, "serveur + verrou : la pile verrouillée a changé")
 end

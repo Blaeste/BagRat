@@ -23,7 +23,7 @@ BR.char = {}
 Locks:Toggle(0, 1)
 assert(Locks:IsLocked(0, 1), "emplacement verrouillé")
 assert(not Locks:IsLocked(0, 2), "l'autre emplacement reste libre")
-assert(BR.char.lockedSlots["0:1"] == true, "stockage bag:slot")
+assert(BR.char.lockedSlots["0:1"] == 100, "stockage bag:slot = objet")
 assert(fired[#fired] == "LOCKS_CHANGED", "message LOCKS_CHANGED")
 assert(Locks:Count() == 1)
 Locks:Toggle(0, 1)

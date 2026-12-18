@@ -632,7 +632,7 @@ G.C_Container = {
         local a, c = S.bags[fb].slots[fs], b.slots[slot]
         if a then a.locked = true end
         if c then c.locked = true end
-        S:After(0.05, function()
+        S:After(S.latency or 0.05, function()
             if a then a.locked = nil end
             if c then c.locked = nil end
             S:Fire("ITEM_LOCK_CHANGED", fb, fs)
@@ -719,7 +719,7 @@ G.C_Bank = {
 G.C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(t) return (t == 8 and S.atBank) or (t == 5 and S.atMerchant) end }
 G.C_CVar = { GetCVar = function() return nil end, SetCVar = noop, GetCVarBool = function() return false end, SetCVarBitfield = noop }
 G.GetCVar, G.SetCVar, G.GetCVarBool = G.C_CVar.GetCVar, G.C_CVar.SetCVar, G.C_CVar.GetCVarBool
-G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.1.0" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
+G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.2.0" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
 G.GetAddOnMetadata = G.C_AddOns.GetAddOnMetadata
 G.C_Timer = {
     After = function(sec, fn) S:After(sec, fn) end,

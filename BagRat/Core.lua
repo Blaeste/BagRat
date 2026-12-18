@@ -6,7 +6,7 @@ local L = ns.L
 local BR = {}
 ns.BR = BR
 
-BR.VERSION = "0.1.0"
+BR.VERSION = "0.2.0"
 BR.IsForever = (WOW_PROJECT_ID == 18)
 BR.atBank = false
 BR.atMerchant = false
@@ -75,7 +75,16 @@ end
 -- Liste des sacs
 ---------------------------------------------------------------------------
 local BACKPACK = BACKPACK_CONTAINER or 0
-local BANK = BANK_CONTAINER or -1
+-- Forever : le trousseau porte le numéro -1 (celui de l'ancienne banque) ; on demande au jeu, on ne devine pas
+function BR:Keyring()
+    if KEYRING_CONTAINER ~= nil then return KEYRING_CONTAINER end
+    return Enum and Enum.BagIndex and Enum.BagIndex.Keyring or nil
+end
+local function BankContainer()
+    local bank = BANK_CONTAINER or -1
+    if bank == BR:Keyring() then return nil end
+    return bank
+end
 
 -- dernier sac porté : 5 sur Forever (sac 5 = sac de composants moderne), sinon NUM_BAG_SLOTS
 function BR:LastInventoryBag()
@@ -83,13 +92,29 @@ function BR:LastInventoryBag()
 end
 
 function BR:HasKeyring()
-    return KEYRING_CONTAINER ~= nil and HasKey ~= nil and HasKey() and true or false
+    local bag = self:Keyring()
+    if bag == nil then return false end
+    if HasKey and HasKey() then return true end
+    local C = C_Container                                 -- HasKey absent ou muet : on regarde s'il y a une clé
+    for slot = 1, self:KeyringSize() do
+        if C and C.GetContainerItemID and C.GetContainerItemID(bag, slot) then return true end
+    end
+    return false
+end
+
+-- GetContainerNumSlots peut répondre 0 pour le trousseau : GetKeyRingSize fait foi quand elle existe
+function BR:KeyringSize()
+    local bag = self:Keyring()
+    if bag == nil then return 0 end
+    local n = C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerNumSlots(bag) or 0
+    local k = GetKeyRingSize and GetKeyRingSize() or 0
+    return math.max(n or 0, k or 0)
 end
 
 function BR:InventoryBags()
     local list = {}
     for bag = BACKPACK, self:LastInventoryBag() do list[#list + 1] = bag end
-    if self:HasKeyring() then list[#list + 1] = KEYRING_CONTAINER end   -- toujours en dernier
+    if self:HasKeyring() then list[#list + 1] = self:Keyring() end   -- toujours en dernier
     return list
 end
 
@@ -126,7 +151,7 @@ function BR:BankBags()
     end
     -- repli : ancienne banque (conteneur principal + sacs de banque)
     if C_Container and C_Container.GetContainerNumSlots then
-        list[1] = BANK
+        list[1] = BankContainer()
         local first = self:LastInventoryBag() + 1
         for i = 0, (NUM_BANKBAGSLOTS or 0) - 1 do list[#list + 1] = first + i end
     end
@@ -135,7 +160,8 @@ end
 
 function BR:IsBankBag(bag)
     if type(bag) ~= "number" then return false end
-    if bag == BANK or (REAGENTBANK_CONTAINER and bag == REAGENTBANK_CONTAINER) then return true end
+    if bag == self:Keyring() then return false end
+    if bag == BankContainer() or (REAGENTBANK_CONTAINER and bag == REAGENTBANK_CONTAINER) then return true end
     return bag > self:LastInventoryBag()
 end
 
@@ -148,11 +174,12 @@ BR.DEFAULTS = {
         view = "categories",
         showNew = true,
         dimJunk = true,
-        sortMode = "auto",
+        sortMode = "addon",
         reverseSort = false,
         columns = 10, iconSize = 37, scale = 1,
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,
+        questDrawer = false, keyDrawer = false, saleIcons = true,
         showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
         collapsed = {},
         pos = {},
@@ -184,6 +211,9 @@ local CHAR_DEFAULTS = {
     bank = { tabs = {} },
     lockedSlots = {},
     lockedItems = {},
+    place = {},                         -- [itemID] = catégorie choisie par le joueur
+    order = {},                         -- [catégorie] = { itemID, ... } ordre choisi
+    pins = { inventory = {}, bank = {} },  -- [itemID] = { key, index } : place d'un objet verrouillé (vue catégories)
 }
 
 -- BagRatDB.chars[royaume][nom] : créé au besoin
@@ -217,6 +247,7 @@ function BR:InitDB()
     if type(BagRatDB) ~= "table" then BagRatDB = {} end
     fill(BagRatDB, self.DEFAULTS)
     self.db = BagRatDB
+    if self.db.settings.sortMode == "auto" then self.db.settings.sortMode = "addon" end   -- 0.1.0 : « auto » n'existe plus
     if ns.SetLanguage then ns.SetLanguage(self.db.settings.lang) end
     self:LoadChar()
 end
@@ -245,7 +276,13 @@ function BR:Flush()
             if not ok then report(err) end
         end
     end
-    if next(set) then self:Fire("BAGS_CHANGED", set) end
+    if next(set) then
+        if self.Locks and self.Locks.Follow then
+            local ok, err = pcall(self.Locks.Follow, self.Locks, set)
+            if not ok then report(err) end
+        end
+        self:Fire("BAGS_CHANGED", set)
+    end
     wipe(set)
 end
 
@@ -329,6 +366,7 @@ ev.ITEM_LOCK_CHANGED = function(bag, slot)
     if slot then BR:Fire("ITEM_LOCK", bag, slot) end   -- slot nil = emplacement d'équipement : pas pour nous
 end
 
+ev.CURSOR_CHANGED = function() BR:Fire("CURSOR") end
 ev.BAG_UPDATE_COOLDOWN = function() BR:Fire("COOLDOWNS") end
 ev.BAG_NEW_ITEMS_UPDATED = function() BR:Fire("NEW_ITEMS") end
 

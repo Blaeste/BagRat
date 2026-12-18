@@ -6,7 +6,7 @@
 
 <p align="center"><b>All-in-one Bags, Bank &amp; Sort</b></p>
 
-<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.1.0</p>
+<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.2.0</p>
 
 ---
 
@@ -22,8 +22,11 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 - **One-bag view**: one button switches to a single bag with every slot in its real place, special bags drawn apart.
 - **Doesn't freeze your game**: a burst of loot gives one refresh, not one per item. A stack that grows only changes its number. The window never jumps under your mouse while you hold an item or just clicked.
 - **Search**: by name (accents and case don't matter), quality (`q:epic`, `q:épique`), item level (`ilvl>=60`), type (`t:armor`), slot (`s:head`), and `new`, `quest`, `junk`, `bound`, `locked`. Combine words, use `|` for OR and `!` for NOT.
-- **Safe sorting**: the server sort when nothing is locked, Bag Rat's own sort when something is. Bag Rat's sort never puts an item into a special bag that can't hold it, stops in combat, and never loops forever.
-- **Lock slots or items**: turn on lock mode (padlock button), click a slot to lock it, Shift+click to lock that item everywhere. Locked items are never moved by the sort and never sold.
+- **Put items where you want**: in the category view, drag an item onto another item or a category header. Your choice is remembered for each character.
+- **Drawers**: hide quest items or keys in a header you click to open, even in the one-bag view (options).
+- **Sell icons**: a coin on greys. If you use Hammer & Dust, also a coin, a disenchant icon or an auction gavel on what is worth it. Without it, Bag Rat works just the same.
+- **Fast, safe sorting**: Bag Rat sends independent moves together. It never puts an item into a special bag that can't hold it, stops in combat, and never loops forever.
+- **Lock slots or items**: turn on lock mode (padlock button), click a slot to lock it, Shift+click to lock that item everywhere. Locked items are never moved by the sort and never sold. Move one by hand and its padlock follows.
 - **Bank**: the same window style and the same search, with the right icons for the bank tabs (no more "?"). One button deposits your reagents.
 - **Greys**: greyed out in the bags. At a merchant, one button sells them. Bag Rat never sells on its own and never deletes anything.
 - **New items** glow until you hover them (can be turned off). Free space is always visible, with a small rat on the gauge.
@@ -55,7 +58,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 
 ## Known limits
 
-- Version 0.1.0 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
+- Version 0.2.0 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
 - Account bank and buying bank tabs are not handled yet: use the game's bank for those.
 
 ## Privacy

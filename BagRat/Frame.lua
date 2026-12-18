@@ -271,6 +271,7 @@ function Win:RefreshHeader()
             local icon = e.def.icon
             if type(icon) == "function" then icon = icon(self.which) end
             SetIcon(b.icon, icon)
+            if e.def.coords then b.icon:SetTexCoord(unpack(e.def.coords)) end
             local on = e.def.active and e.def.active(self.which)
             b.edge:SetVertexColor(on and 1 or 0.30, on and 0.82 or 0.24, on and 0 or 0.16)
             b:ClearAllPoints()
@@ -292,7 +293,7 @@ local function Build(which)
     f:SetClampedToScreen(true)
     f:SetSize(MIN_W, 200)
     f:Hide()
-    local win = setmetatable({ which = which, frame = f, headers = {}, placed = {}, sticky = {}, needFull = true }, Win)
+    local win = setmetatable({ which = which, frame = f, headers = {}, placed = {}, sticky = {}, open = {}, needFull = true }, Win)
     f.brWin = win
 
     local title = which == "bank" and L["Banque"] or L["Sacs"]
@@ -447,6 +448,8 @@ local function Build(which)
     end)
     f:SetScript("OnHide", function()
         wipe(win.sticky)
+        wipe(win.open)                       -- les tiroirs se referment tout seuls
+        if win.dropLayer then win.dropLayer:Hide() end
         win.deferred = false
         win.driver:SetScript("OnUpdate", nil)
         UI:HighlightBag(nil)
@@ -579,6 +582,7 @@ UI.headerDefs.view = {
 UI.headerDefs.lock = {
     order = 20, where = "both",
     icon = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK",
+    coords = BR.ItemButtons and BR.ItemButtons.LOCK_COORDS,
     active = function() return UI.lockMode end,
     tooltip = function()
         local n = BR.Locks and BR.Locks.Count and BR.Locks:Count()
@@ -670,6 +674,11 @@ if BR.On then
     BR:On("LOCKS_CHANGED", function()
         local IB = BR.ItemButtons
         if IB then IB:ForVisible(function(b) IB:UpdateLock(b); IB:UpdateSearch(b) end) end
+        ForWindows(function(w)
+            BR.Layout:KeepPins(w)
+            w.lastClick = Now()                                    -- pas de saut sous la souris au moment du clic
+            if w:IsShown() then BR.Layout:Run(w) end
+        end)
         UI:RefreshHeader()
     end)
     BR:On("MONEY", function()

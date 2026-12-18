@@ -11,6 +11,8 @@ BR.ItemButtons = IB
 
 local EMPTY = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local LOCK_ICON = "Interface\\LFGFrame\\UI-LFG-ICON-LOCK"
+-- le dessin n'occupe que 23/32 de l'image, en haut à gauche : sans ce découpage, le cadenas paraît décentré
+IB.LOCK_COORDS = { 0, 0.71875, 0, 0.71875 }
 local BASE = 37                                   -- taille d'origine du gabarit
 
 -- teinte des places vides des sacs spéciaux (repère discret)
@@ -107,8 +109,15 @@ local function Create(bag, slot, parent)
     lock:SetSize(16, 16)
     lock:SetPoint("TOPRIGHT", -1, -1)
     lock:SetTexture(LOCK_ICON)
+    lock:SetTexCoord(unpack(IB.LOCK_COORDS))
     lock:Hide()
     b.brLock = lock
+    -- pièce / désenchanter / marteau (Sale.lua)
+    local sale = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    sale:SetSize(14, 14)
+    sale:SetPoint("TOPLEFT", 2, -2)
+    sale:Hide()
+    b.brSale = sale
     -- « ×12 » des places libres
     local fc = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     fc:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -224,6 +233,17 @@ function IB:UpdateLock(b, rec)
     rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
     local locked = BR.Locks and BR.Locks.IsLocked and BR.Locks:IsLocked(b.brBag, b.brSlot, rec and rec.itemID) or false
     b.brLock:SetShown(locked and true or false)
+    local mark = BR.Sale and BR.Sale:Mark(rec, locked)
+    if mark ~= b.brMark then
+        b.brMark = mark
+        local icon = mark and BR.Sale.ICON[mark]
+        if icon then
+            local c = icon[2]
+            b.brSale:SetTexture(icon[1])
+            b.brSale:SetTexCoord(c and c[1] or 0, c and c[2] or 1, c and c[3] or 0, c and c[4] or 1)
+        end
+        b.brSale:SetShown(icon and true or false)
+    end
 end
 
 -- filtre de recherche : alpha 0,25 pour ce qui ne correspond pas
@@ -268,7 +288,7 @@ function IB:Update(b)
             end
         end
         SetNew(b, s.showNew ~= false and rec.isNew, rec.quality)
-        if b.JunkIcon then b.JunkIcon:SetShown(rec.isJunk and BR.atMerchant and true or false) end
+        if b.JunkIcon then b.JunkIcon:Hide() end          -- remplacée par notre pièce (Sale.lua)
     else
         SetItemButtonTexture(b, EMPTY)
         SetItemButtonCount(b, 0)

@@ -1,0 +1,222 @@
+-- Bag Rat 0.2.0 : demandes du joueur après l'essai en jeu (scénarios complets dans le simulateur)
+local S = Sim()
+local function check(c, m) if not c then error(m, 2) end end
+local function fresh(opts, saved)
+    S.errors, S.chat, S.cursor, S.mouseOver = {}, {}, nil, nil
+    S:Setup(opts)
+    local ns = S:LoadAddon(saved)
+    S:Login()
+    S:AssertNoErrors("connexion")
+    return ns.BR
+end
+local function changed(...)
+    for _, b in ipairs({ ... }) do S:Fire("BAG_UPDATE", b) end
+    S:Fire("BAG_UPDATE_DELAYED"); S:Advance(0.6)
+end
+local function drag(b1, s1, b2, s2)
+    C_Container.PickupContainerItem(b1, s1); C_Container.PickupContainerItem(b2, s2); S:Advance(0.6)
+end
+local function win(BR) return BR.UI.windows.inventory end
+local function section(BR, key)
+    for _, sec in ipairs(win(BR).plan.sections) do if sec.key == key then return sec end end
+end
+-- position visible (section, rang) d'un objet
+local function where(BR, itemID)
+    for _, sec in ipairs(win(BR).plan.sections) do
+        for i, id in ipairs(sec.ids) do
+            local r = BR.Data:GetItem(BR.Layout.Split(id))
+            if r and r.itemID == itemID then return sec.key, i, sec end
+        end
+    end
+end
+-- prend l'objet et le dépose en vrai sur la cible, par le calque (souris simulée)
+local function dropOn(BR, bag, slot, hit)
+    C_Container.PickupContainerItem(bag, slot)
+    local w = win(BR)
+    check(w.dropLayer and w.dropLayer:IsShown(), "calque de dépôt visible pendant qu'on tient un objet")
+    local sb, ss = BR.Drop:Source()
+    check(sb == bag and ss == slot, "objet tenu reconnu")
+    BR.Drop:Apply(w, sb, ss, hit)
+    BR.Drop:Update()
+    S:Advance(0.6)
+    check(not w.dropLayer:IsShown(), "calque caché après le dépôt")
+    check(S.cursor == nil, "curseur vide après le dépôt")
+end
+
+---------------------------------------------------------------- 1. cadenas, sac unique
+local BR = fresh()
+BR.UI:Show("inventory"); BR.UI:SetView("single")
+BR.Locks:Toggle(0, 3)                                     -- pain
+drag(0, 3, 2, 10)                                         -- déplacé à la main vers une place vide
+check(BR.Locks:IsSlotLocked(2, 10) and not BR.Locks:IsSlotLocked(0, 3), "le cadenas suit l'objet")
+check(BagRatBag2Item10.brLock:IsShown() and not BagRatBag0Item3.brLock:IsShown(), "dessin du cadenas au bon endroit")
+S.badMoves = 0
+BR.Sort:Run("inventory"); S:Advance(3)
+check(not BR.Sort:IsRunning(), "tri fini en moins de 3 s")
+check(S:Get(2, 10) and S:Get(2, 10).id == 4540, "après le tri, l'objet verrouillé est resté où on l'a mis")
+drag(2, 10, 0, 1)                                         -- échange avec un autre objet
+check(BR.Locks:IsSlotLocked(0, 1) and not BR.Locks:IsSlotLocked(2, 10), "échange : le cadenas suit")
+check(BR.Locks:Count() == 1, "toujours un seul cadenas")
+-- deux objets verrouillés échangés entre eux
+local other
+for s = 2, 16 do if S:Get(0, s) then other = s break end end
+BR.Locks:Toggle(0, other)
+local idA, idB = S:Get(0, 1).id, S:Get(0, other).id
+drag(0, 1, 0, other)
+check(BR.char.lockedSlots["0:1"] == idB and BR.char.lockedSlots["0:" .. other] == idA, "deux cadenas échangés")
+-- objet consommé : la place reste gardée, sans suivre un vieil objet identique
+BR.Locks:Clear()
+S:Put(3, 1, 2140, 1); changed(3); S:Advance(3)
+BR.Locks:Toggle(3, 1)
+S.bags[3].slots[1] = nil; changed(3)
+check(BR.Locks:IsSlotLocked(3, 1) and BR.Locks:Count() == 1, "objet parti : le cadenas garde la place")
+-- ancien format 0.1.0 (true) : converti
+BR.Locks:Clear(); BR.char.lockedSlots["0:1"] = true; changed(0)
+check(BR.char.lockedSlots["0:1"] == S:Get(0, 1).id, "verrou 0.1.0 converti")
+S:AssertNoErrors("cadenas")
+
+---------------------------------------------------------------- 2. vue catégories : poser où on veut
+BR = fresh()
+BR.UI:Show("inventory"); S:Advance(0.6)
+local before = S:Snapshot({ 0, 1, 2, 3, 4, 5 })
+check(where(BR, 4540) == "consumable", "pain dans Consommables")
+local _, _, equip = where(BR, 6070)
+dropOn(BR, 0, 3, { sec = equip })                        -- sur l'en-tête Équipement
+local k, i = where(BR, 4540)
+check(k == "equipment" and i == 1, "déposé sur l'en-tête : premier de la catégorie (" .. tostring(k) .. " " .. tostring(i) .. ")")
+check(S:Snapshot({ 0, 1, 2, 3, 4, 5 }) == before, "les sacs n'ont pas bougé")
+-- réordonner dans la catégorie
+local sec = section(BR, "equipment")
+dropOn(BR, 0, 3, { sec = sec, i = #sec.ids })
+k, i = where(BR, 4540)
+check(k == "equipment" and i == #section(BR, "equipment").ids, "glissé en dernier")
+-- l'ordre survit au tri et au rechargement
+BR.Sort:Run("inventory"); S:Advance(3)
+k, i = where(BR, 4540)
+check(k == "equipment" and i == #section(BR, "equipment").ids, "le tri ne change pas la place choisie")
+local saved = BagRatDB
+-- souris réelle : Hit retrouve chaque bouton, même après un rafraîchissement sans changement
+changed(0)
+for _, s in ipairs(win(BR).plan.sections) do
+    for n = 1, #s.ids do
+        local h = BR.Layout.Hit(win(BR).plan, s.x[n] + 5, s.yy[n] + 5, 39)
+        check(h and h.sec == s and h.i == n, "le point sous la souris désigne le bon bouton")
+    end
+end
+-- retour automatique
+BR.Drop:Put(win(BR), 4540, nil)
+check(where(BR, 4540) == "consumable", "retour en catégorie automatique")
+S:AssertNoErrors("dépôt")
+
+---------------------------------------------------------------- 3. verrouillé en vue catégories : rien ne le bouge
+BR = fresh()
+BR.UI:Show("inventory"); S:Advance(0.6)
+local bread = where(BR, 2140)
+BR.Locks:Toggle(0, 6); S:Advance(0.6)
+local key, rank = where(BR, 2140)
+check(key == bread, "verrouiller ne change pas la catégorie")
+for n = 1, 4 do S:Loot(19019, 1) end                      -- du butin dans la même catégorie
+S:Put(0, 9, 6070, 1); S:Put(0, 10, 6070, 1); changed(0)
+BR.Sort:Run("inventory"); S:Advance(3)
+local k2, r2 = where(BR, 2140)
+check(k2 == key and r2 == rank, "butin + tri : même catégorie, même rang (" .. k2 .. " " .. r2 .. " / " .. rank .. ")")
+BR.UI:SetView("single"); S:Advance(0.2); BR.UI:SetView("categories"); S:Advance(0.2)
+k2, r2 = where(BR, 2140)
+check(k2 == key and r2 == rank, "changer de vue : même place")
+S:AssertNoErrors("verrou en catégories")
+
+---------------------------------------------------------------- 4. tiroirs quête / clés, dans les deux vues
+BR = fresh()
+S:Put(2, 8, 2901, 1); changed(2)
+BR.UI:Show("inventory")
+for _, view in ipairs({ "single", "categories" }) do
+    BR.UI:SetView(view); S:Advance(0.2)
+    BagRatDB.settings.questDrawer = false; BR.UI:Refresh("inventory", true)
+    check(where(BR, 745), view .. " : sans l'option, l'objet de quête est visible")
+    BagRatDB.settings.questDrawer = true; BR.UI:Refresh("inventory", true)
+    check(not where(BR, 745), view .. " : caché")
+    local q = section(BR, "quest")
+    check(q and q.header and q.collapsed and q.count == 1, view .. " : tiroir fermé, compteur 1")
+    local head
+    for _, h in ipairs(win(BR).headers) do if h:IsShown() and h.key == "quest" then head = h end end
+    head:GetScript("OnClick")(head)
+    check(where(BR, 745) == "quest", view .. " : un clic ouvre le tiroir")
+    head:GetScript("OnClick")(head)
+    check(not where(BR, 745), view .. " : un clic le referme")
+    head:GetScript("OnClick")(head)
+    BR.UI:Hide("inventory"); BR.UI:Show("inventory")
+    check(not where(BR, 745), view .. " : refermé à la réouverture")
+end
+BR.UI:SetView("single"); BR.Locks:Toggle(0, 7); S:Advance(0.6)
+check(where(BR, 745) == "bags", "verrouillé : il reste dans le grand sac")
+S:AssertNoErrors("tiroirs")
+
+---------------------------------------------------------------- 5. trousseau : numéro -1 sur Forever
+S.items[7146] = { "Clé écarlate", 1, 40, 13, 0, "", 1, 0, 256, "Clé", "Clé", 134241 }
+KEYRING_CONTAINER = -1
+HasKey = function() return true end
+GetKeyRingSize = function() return 12 end
+local realSlots = C_Container.GetContainerNumSlots
+C_Container.GetContainerNumSlots = function(b) if b == -1 then return 0 end return realSlots(b) end
+S:Setup(); S:SetBag(-1, 12, 256); S:Put(-1, 2, 7146, 1)
+S.errors = {}
+BR = S:LoadAddon().BR; S:Login()
+local inv = BR:InventoryBags()
+check(inv[#inv] == -1 and not BR:IsBankBag(-1), "le trousseau (-1) est dans l'inventaire, pas dans la banque")
+local _, total = BR.Data:FreeSpace(inv)
+check(total == 92, "les places du trousseau ne comptent pas (" .. total .. ")")
+BR.UI:Show("inventory")
+check(where(BR, 7146) == "keys", "clé visible en vue catégories")
+BR.UI:SetView("single")
+check(where(BR, 7146) == "keys" and #section(BR, "keys").ids == 1, "clé visible en sac unique, sans places vides")
+BagRatDB.settings.keyDrawer = true; BR.UI:Refresh("inventory", true)
+check(not where(BR, 7146) and section(BR, "keys").count == 1, "tiroir des clés")
+S.pickups = 0
+BR.Sort:Run("inventory"); S:Advance(3)
+check(S:Get(-1, 2).id == 7146, "le tri ne touche pas au trousseau")
+S:AssertNoErrors("trousseau")
+C_Container.GetContainerNumSlots = realSlots
+KEYRING_CONTAINER, HasKey, GetKeyRingSize = nil, nil, nil
+
+---------------------------------------------------------------- 6. icônes de vente
+BR = fresh()
+BR.UI:Show("inventory"); S:Advance(0.2)
+local function mark(b, s) return _G["BagRatBag" .. b .. "Item" .. s].brMark end
+check(mark(0, 4) == "vendor" and BagRatBag0Item4.brSale:IsShown(), "sans Hammer & Dust : pièce sur le gris")
+check(mark(1, 1) == nil and mark(0, 5) == nil, "sans Hammer & Dust : rien ailleurs")
+local best, enchanter, never = { [6070] = "vendor", [2589] = "ah", [2140] = "de" }, true, {}
+local calls, subs = 0, {}
+HammerAndDust = {
+    DE = {
+        ItemInfo = function(_, link) return { id = tonumber(link:match("item:(%d+)")), sellPrice = 10 } end,
+        Compare = function(_, link, _, _, opts)
+            calls = calls + 1
+            local v = best[tonumber(link:match("item:(%d+)"))]
+            if v == "de" and opts and opts.noDE then v = "vendor" end
+            return { best = v }
+        end,
+    },
+    Merchant = { IsEnchanter = function() return enchanter end },
+    IsExcluded = function(id) return never[id] or false end,
+    On = function(_, msg, fn) subs[msg] = fn end,
+}
+BR = fresh()
+BR.UI:Show("inventory"); S:Advance(0.2)
+check(mark(1, 1) == "vendor" and mark(0, 5) == "ah" and mark(0, 6) == "de", "pièce, marteau, désenchanter")
+check(mark(0, 7) == nil, "objet de quête : aucune icône")
+local c0 = calls
+changed(0, 1, 2)
+check(calls == c0, "avis gardé en mémoire : pas de recalcul à chaque butin")
+BR.Locks:Toggle(1, 1); check(mark(1, 1) == nil, "objet verrouillé : pas d'icône de vente"); BR.Locks:Toggle(1, 1)
+never[6070] = true; subs.EXCLUDE_CHANGED(); S:Advance(0.5)
+check(mark(1, 1) == nil, "« jamais vendre » dans Hammer & Dust : pas d'icône")
+enchanter = false; subs.DB_UPDATED(); S:Advance(0.5)
+check(mark(0, 6) == "vendor", "pas enchanteur : jamais l'icône désenchanter")
+HammerAndDust.DE.Compare = function() error("cassé") end
+subs.DB_UPDATED(); S:Advance(0.5)
+check(mark(0, 4) == "vendor" and mark(0, 5) == nil, "Hammer & Dust en erreur : Bag Rat continue")
+BagRatDB.settings.saleIcons = false; BR.UI:Refresh("inventory", true)
+check(mark(0, 4) == nil, "option coupée : aucune icône")
+HammerAndDust = nil
+S:Slash("/br options"); S:Advance(0.1)
+S:AssertNoErrors("icônes")

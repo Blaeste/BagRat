@@ -36,6 +36,13 @@ Layout.FREE_LABEL = {
     gem = "Sac de gemmes", keyring = "Trousseau", reagent = "Sac de composants", special = "Sac spécial",
 }
 
+-- tiroir d'un objet : "quest", "keys" ou nil
+function Layout.DrawerOf(rec)
+    if rec.isQuest or rec.classID == 12 then return "quest" end
+    if rec.classID == 13 then return "keys" end
+end
+local DRAWER_LABEL = { quest = "Quête", keys = "Clés" }
+
 --[[ Layout.Build(o) -> plan
 o = {
   view       = "categories" | "single",
@@ -44,6 +51,11 @@ o = {
   categorize = function(rec) -> key                    -- BR.Categories:Get
   categories = { {key=, label=}, ... }                 -- ordre d'affichage
   collapsed  = { [key] = true }
+  drawers    = { quest = true, keys = true } ou nil    -- tiroirs : à part dans les deux vues, fermés à l'ouverture
+  open       = { [key] = true } ou nil                 -- tiroirs ouverts par le joueur
+  isLocked   = function(bag, slot, itemID) ou nil      -- un objet verrouillé ne change jamais de place
+  place      = { [itemID] = key }, order = { [key] = { itemID, ... } } ou nil   -- choix du joueur
+  pins       = { [itemID] = { key=, index= } } ou nil  -- place des objets verrouillés (vue catégories)
   sticky     = table ou nil : [id] = itemID des objets montrés « Nouveaux » (ils y restent tant que la fenêtre est ouverte)
 }
 plan = { view, sections = { { key, label, header (bool), collapsed, count, icon, special,
@@ -53,11 +65,27 @@ function Layout.Build(o)
     local plan = { view = o.view, sections = {} }
     local secs = plan.sections
     local getBag = o.getBag
+    local drawers, open, isLocked = o.drawers or {}, o.open or {}, o.isLocked
+    local function Folded(key)
+        if drawers[key] then return not open[key] end
+        return (o.collapsed and o.collapsed[key]) and true or false
+    end
     if o.view == "single" then
         local general
+        local pulled = {}                                -- [tiroir] = { ids, bang }
+        local function Pull(key, id, rec)
+            local d = pulled[key]
+            if not d then d = { ids = {} }; pulled[key] = d end
+            d.ids[#d.ids + 1] = id
+            if rec and rec.questID and not rec.questActive then d.bang = true end
+        end
         for _, bag in ipairs(o.bags) do
             local info = getBag(bag)
-            if info and (info.size or 0) > 0 then
+            if info and (info.size or 0) > 0 and info.kind == "keyring" then
+                for slot = 1, info.size do               -- trousseau : seulement les clés, pas ses places vides
+                    if info.slots[slot] then Pull("keys", Id(bag, slot), info.slots[slot]) end
+                end
+            elseif info and (info.size or 0) > 0 then
                 local sec
                 if Layout.IsSpecial(info.kind) then
                     sec = { key = "bag:" .. bag, label = info.name or Layout.FREE_LABEL[info.kind] or "Sac spécial",
@@ -71,8 +99,27 @@ function Layout.Build(o)
                     sec = general
                 end
                 local ids = sec.ids
-                for slot = 1, info.size do ids[#ids + 1] = Id(bag, slot) end
+                for slot = 1, info.size do
+                    local rec = info.slots and info.slots[slot]
+                    local d = rec and not sec.special and Layout.DrawerOf(rec)
+                    if d and drawers[d] and not (isLocked and isLocked(bag, slot, rec.itemID)) then
+                        Pull(d, Id(bag, slot), rec)
+                    else
+                        ids[#ids + 1] = Id(bag, slot)
+                    end
+                end
                 sec.count = #ids
+            end
+        end
+        local at = general and 1 or 0
+        for i, sec in ipairs(secs) do if sec == general then at = i end end
+        for _, key in ipairs({ "quest", "keys" }) do     -- juste sous le grand sac
+            local d = pulled[key]
+            if d then
+                local folded = Folded(key)
+                at = at + 1
+                table.insert(secs, at, { key = key, label = DRAWER_LABEL[key], labelIsKey = true, header = true,
+                    collapsed = folded, count = #d.ids, ids = folded and {} or d.ids, bang = d.bang })
             end
         end
         return plan
@@ -83,6 +130,9 @@ function Layout.Build(o)
     for _, c in ipairs(o.categories) do known[c.key] = true end
     local free, freeOrder = {}, {}
     local sticky, categorize = o.sticky, o.categorize
+    local place, order, pins = o.place or {}, o.order or {}, o.pins or {}
+    local pinned, bang, itemOf = {}, {}, {}
+    plan.items = itemOf                                  -- [id] = itemID
     for _, bag in ipairs(o.bags) do
         local info = getBag(bag)
         if info and (info.size or 0) > 0 then
@@ -91,18 +141,34 @@ function Layout.Build(o)
                 local rec = slots[slot]
                 local id = Id(bag, slot)
                 if rec then
-                    local key
-                    if sticky and sticky[id] and sticky[id] == rec.itemID then
+                    itemOf[id] = rec.itemID
+                    local locked = isLocked and isLocked(bag, slot, rec.itemID)
+                    local pin = locked and pins[rec.itemID]
+                    local key = pin and pin.key or place[rec.itemID]
+                    local d = Layout.DrawerOf(rec)
+                    if key then
+                        if sticky then sticky[id] = nil end
+                    elseif d and drawers[d] then
+                        key = d
+                    elseif locked then
+                        key = categorize(rec, true)      -- jamais dans « Nouveaux » : il bougerait plus tard
+                    elseif sticky and sticky[id] and sticky[id] == rec.itemID then
                         key = "new"
                     else
                         key = categorize(rec)
                         if sticky then sticky[id] = (key == "new") and rec.itemID or nil end
                     end
                     if not known[key] then key = known.misc and "misc" or key end
+                    if rec.questID and not rec.questActive then bang[key] = true end
                     local list = byKey[key]
                     if not list then list = {}; byKey[key] = list end
-                    list[#list + 1] = id
-                else
+                    if pin then
+                        pinned[key] = pinned[key] or {}
+                        table.insert(pinned[key], { id = id, index = pin.index, itemID = rec.itemID })
+                    else
+                        list[#list + 1] = id
+                    end
+                elseif info.kind ~= "keyring" then
                     if sticky then sticky[id] = nil end
                     local fk = Layout.FreeKind(info.kind)
                     local f = free[fk]
@@ -116,13 +182,41 @@ function Layout.Build(o)
             end
         end
     end
+    -- ordre choisi par le joueur (le reste suit, dans l'ordre des sacs), puis les objets verrouillés à leur place exacte
+    for key, list in pairs(byKey) do
+        local chosen = order[key]
+        if chosen and #chosen > 0 then
+            local rank = {}
+            for i, itemID in ipairs(chosen) do rank[itemID] = i end
+            local last = #chosen + 1
+            table.sort(list, function(a, b)
+                local ra, rb = rank[itemOf[a]] or last, rank[itemOf[b]] or last
+                if ra ~= rb then return ra < rb end
+                return a < b
+            end)
+        end
+        local pl = pinned[key]
+        if pl then
+            table.sort(pl, function(a, b)
+                if a.index ~= b.index then return a.index < b.index end
+                if a.itemID ~= b.itemID then return a.itemID < b.itemID end
+                return a.id < b.id
+            end)
+            local prev, shift = nil, 0                   -- plusieurs piles du même objet : côte à côte
+            for _, p in ipairs(pl) do
+                shift = (prev == p.itemID) and shift + 1 or 0
+                prev = p.itemID
+                table.insert(list, min(p.index + shift, #list + 1), p.id)
+            end
+        end
+    end
     local collapsed = o.collapsed or {}
     local function add(key, label)
         local list = byKey[key]
         if list and #list > 0 then
-            local folded = collapsed[key] and true or false
+            local folded = Folded(key)
             secs[#secs + 1] = { key = key, label = label, labelIsKey = true, header = true, collapsed = folded,
-                                count = #list, ids = folded and {} or list }
+                                count = #list, ids = folded and {} or list, all = list, bang = bang[key] }
             byKey[key] = nil
         end
     end
@@ -147,6 +241,81 @@ function Layout.Build(o)
         secs[#secs + 1] = sec
     end
     return plan
+end
+
+-- retient la place actuelle des objets verrouillés qui n'en ont pas encore (ids = { [itemID] = true })
+function Layout.CapturePins(plan, ids, pins)
+    if not plan or plan.view == "single" then return end
+    for _, sec in ipairs(plan.sections) do
+        if sec.all and sec.key ~= "new" then
+            for i, id in ipairs(sec.all) do
+                local itemID = plan.items[id]
+                if ids[itemID] and not pins[itemID] then pins[itemID] = { key = sec.key, index = i } end
+            end
+        end
+    end
+end
+
+--[[ Layout.Move : le joueur dépose itemID dans la catégorie key (nil ou "new" = catégorie automatique).
+store = { place, order } ; hit = { sec, i (bouton visé), atEnd } ou nil (début). Pur : ne touche que store et pins. ]]
+function Layout.Move(store, pins, plan, itemID, key, hit, locked)
+    for _, list in pairs(store.order) do
+        for i = #list, 1, -1 do if list[i] == itemID and list ~= store.order[key] then table.remove(list, i) end end
+    end
+    pins[itemID] = nil
+    if key == nil or key == "new" then
+        store.place[itemID] = nil
+        if key == "new" then store.order.new = nil end
+        return
+    end
+    local sec
+    for _, s in ipairs(plan and plan.sections or {}) do if s.key == key then sec = s end end
+    -- l'ordre visible, plus les objets connus mais absents, chacun derrière son ancien voisin
+    local list, seen = {}, {}
+    for _, id in ipairs(sec and sec.all or {}) do
+        local it = plan.items[id]
+        if not seen[it] then seen[it] = true; list[#list + 1] = it end
+    end
+    local function Pos(it) for i, v in ipairs(list) do if v == it then return i end end end
+    local old = store.order[key] or {}
+    for i, it in ipairs(old) do
+        if not seen[it] then
+            seen[it] = true
+            table.insert(list, i > 1 and (Pos(old[i - 1]) or #list) + 1 or 1, it)
+        end
+    end
+    local target = hit and hit.i and sec and plan.items[sec.ids[hit.i]]
+    local from, to = Pos(itemID), target and Pos(target)
+    if target ~= itemID then
+        if from then table.remove(list, from) end
+        local at = 1
+        if target then
+            at = Pos(target)
+            if from and from < to then at = at + 1 end   -- glissé vers l'avant : il prend la place de la cible
+        elseif hit and hit.atEnd then
+            at = #list + 1
+        end
+        table.insert(list, at, itemID)
+    end
+    store.place[itemID], store.order[key] = key, list
+    if locked then
+        pins[itemID] = { key = key, index = hit and (hit.i or (hit.atEnd and sec and #sec.all + 1)) or 1 }
+    end
+end
+
+-- ce qu'il y a sous un point du contenu (après Place) ; step = bouton + espace. nil = rien
+function Layout.Hit(plan, x, y, step)
+    for _, sec in ipairs(plan.sections) do
+        if sec.y and y >= sec.y and y < sec.y + max(sec.h, 1) + 3 and x >= 0 then
+            if y < sec.top then return { sec = sec } end
+            for i = 1, #sec.ids do
+                if x >= sec.x[i] and x < sec.x[i] + step and y >= sec.yy[i] and y < sec.yy[i] + step then
+                    return { sec = sec, i = i }
+                end
+            end
+            return { sec = sec, atEnd = true }
+        end
+    end
 end
 
 -- deux plans posent-ils les mêmes boutons aux mêmes places ? (les nombres « ×12 » et « (5) » se mettent à jour sur place)
@@ -221,11 +390,16 @@ Layout.HEADER_H, Layout.GAP, Layout.SPACING = HEADER_H, GAP, SPACING
 
 local function Settings() return BR.db and BR.db.settings or {} end
 
+function Layout.Drawers()
+    local s = Settings()
+    return { quest = s.questDrawer and true or nil, keys = s.keyDrawer and true or nil }
+end
+
 -- options de construction du plan pour une fenêtre
 local function BuildFor(win)
     local s = Settings()
     local cats = BR.Categories and BR.Categories.list or { { key = "misc", label = "Divers" } }
-    local categorize = BR.Categories and function(rec) return BR.Categories:Get(rec) end or function() return "misc" end
+    local categorize = BR.Categories and function(rec, asOld) return BR.Categories:Get(rec, asOld) end or function() return "misc" end
     return Layout.Build({
         view = s.view == "single" and "single" or "categories",
         bags = win:Bags(),
@@ -234,6 +408,10 @@ local function BuildFor(win)
         categories = cats,
         collapsed = s.collapsed,
         sticky = win.sticky,
+        drawers = Layout.Drawers(), open = win.open,
+        isLocked = BR.Locks and function(bag, slot, itemID) return BR.Locks:IsLocked(bag, slot, itemID) end,
+        place = BR.char and BR.char.place, order = BR.char and BR.char.order,
+        pins = BR.char and BR.char.pins and BR.char.pins[win.which],
     })
 end
 
@@ -263,8 +441,12 @@ local function Header(win, i)
     h:SetScript("OnClick", function(self)
         if not self.key or self.special then return end
         local s = Settings()
-        s.collapsed = s.collapsed or {}
-        s.collapsed[self.key] = not s.collapsed[self.key] or nil
+        if Layout.Drawers()[self.key] then       -- tiroir : ouvert jusqu'à la fermeture de la fenêtre
+            win.open[self.key] = not win.open[self.key] or nil
+        else
+            s.collapsed = s.collapsed or {}
+            s.collapsed[self.key] = not s.collapsed[self.key] or nil
+        end
         win.lastClick = nil                  -- un clic sur un en-tête n'a pas à retarder sa propre remise en page
         Layout:Run(win, nil, true)
     end)
@@ -275,7 +457,7 @@ end
 local function HeaderText(sec)
     local label = sec.labelIsKey and L[sec.label] or sec.label or ""
     if sec.count and sec.header and not sec.special then
-        return ("%s |cff9d9d9d(%d)|r"):format(label, sec.count)
+        return ("%s |cff9d9d9d(%d)|r%s"):format(label, sec.count, sec.bang and " |cffffd200!|r" or "")
     end
     return label
 end
@@ -295,6 +477,15 @@ local function PaintHeader(h, sec)
             h.arrow:SetTexture(sec.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
         end
     end
+end
+
+-- objets verrouillés : note leur place, oublie celle des objets libérés
+function Layout:KeepPins(win, plan)
+    local pins = BR.char and BR.char.pins and BR.char.pins[win.which]
+    if not (pins and BR.Locks) then return end
+    local ids = BR.Locks:IDs()
+    for itemID in pairs(pins) do if not ids[itemID] then pins[itemID] = nil end end
+    Layout.CapturePins(plan or win.plan, ids, pins)
 end
 
 -- pose tout (une seule fois par lot) ; ne déplace que les boutons dont la place a changé
@@ -350,6 +541,7 @@ local function Apply(win, plan, shown)
     end
     win.missing = missing
     win:SetContentSize(w, h)
+    Layout:KeepPins(win, plan)
 end
 
 -- nombres « ×12 » des places libres et « (5) » des en-têtes : sur place, sans rien déplacer
@@ -390,7 +582,11 @@ function Layout:Run(win, dirty, force)
     local same = not force and not win.needFull and Layout.Same(plan, win.plan) and not win.missing
     local IB = BR.ItemButtons
     if same then
-        -- rien ne bouge : on ne fait que remplir les boutons des sacs touchés
+        -- rien ne bouge : on ne fait que remplir les boutons des sacs touchés (les positions restent valables)
+        for i, sec in ipairs(plan.sections) do
+            local o = win.plan.sections[i]
+            sec.y, sec.top, sec.h, sec.x, sec.yy = o.y, o.top, o.h, o.x, o.yy
+        end
         win.plan = plan
         ApplyCounts(win, plan)
         if IB then IB:UpdateBags(win.placed, dirty) end

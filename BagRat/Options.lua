@@ -15,7 +15,7 @@ local function Say(msg) if BR.Print then BR.Print(msg) end end
 ---------------------------------------------------------------------------
 -- Réglages : { titre, clé, { {valeur, libellé}, ... }, largeur d'un choix } (titres et libellés passés dans L[])
 ---------------------------------------------------------------------------
-local W, H = 620, 430
+local W, H = 620, 470
 local TOP = -34
 local COL_W = (W - 9 * 2 - 8) / 2
 
@@ -26,12 +26,15 @@ local DISPLAY = {
     { "Échelle", "scale", { { 0.8, "80 %" }, { 0.9, "90 %" }, { 1, "100 %" }, { 1.1, "110 %" }, { 1.25, "125 %" } }, 50 },
 }
 local SORTING = {
-    { "Mode de tri", "sortMode", { { "auto", "Auto" }, { "addon", "Bag Rat" }, { "server", "Serveur" } }, 80 },
+    { "Mode de tri", "sortMode", { { "addon", "Bag Rat" }, { "server", "Serveur" } }, 110 },
 }
 -- cases : { libellé, clé, après /reload ? }
 local DISPLAY_CHECKS = {
     { "Surligner les nouveaux objets", "showNew" },
     { "Griser les objets gris", "dimJunk" },
+    { "Cacher les objets de quête dans un tiroir", "questDrawer" },
+    { "Cacher les clés dans un tiroir", "keyDrawer" },
+    { "Icônes : vendre, désenchanter, enchères", "saleIcons" },
 }
 local SORT_CHECKS = {
     { "Sens inverse (places libres en premier)", "reverseSort" },
@@ -168,7 +171,14 @@ function Options:Create()
     left:SetPoint("TOPLEFT", 9, TOP)
     Section(left, L["Affichage"])
     local y = Pills(left, DISPLAY, -33)
-    Checks(left, DISPLAY_CHECKS, y - 4)
+    y = Checks(left, DISPLAY_CHECKS, y - 4)
+    o.resetPlaces = Kit.Button(left, "", 220, 20)
+    o.resetPlaces:SetPoint("TOPLEFT", 12, y - 4)
+    o.resetPlaces:SetScript("OnClick", function()
+        if BR.Drop then BR.Drop:Reset() end
+        o.msg:SetText(L["Tout est revenu dans sa catégorie automatique."])
+        Options:Refresh()
+    end)
 
     -- colonne droite : tri, puis général
     local right = Kit.Panel(CreateFrame("Frame", nil, o))
@@ -180,7 +190,7 @@ function Options:Create()
     help:SetPoint("TOPLEFT", 12, y + 2)
     help:SetWidth(COL_W - 24)
     help:SetJustifyH("LEFT")
-    help:SetText(L["Auto : tri du serveur, sauf si un cadenas est posé (alors tri Bag Rat, qui le respecte)."])
+    help:SetText(L["Bag Rat : rapide, respecte les cadenas. Serveur : le tri du jeu, seulement sans cadenas."])
     y = Checks(right, SORT_CHECKS, y - 26)
     o.unlockAll = Kit.Button(right, "", 200, 20)
     o.unlockAll:SetPoint("TOPLEFT", 12, y - 4)
@@ -228,6 +238,9 @@ function Options:Refresh()
     local n = BR.Locks and BR.Locks:Count() or 0
     o.unlockAll:SetLabel(format(L["Retirer tous les verrous (%d)"], n))
     if o.unlockAll.SetEnabled then o.unlockAll:SetEnabled(n > 0) end
+    local placed = BR.Drop and BR.Drop:Count() or 0
+    o.resetPlaces:SetLabel(format(L["Oublier mes rangements (%d)"], placed))
+    if o.resetPlaces.SetEnabled then o.resetPlaces:SetEnabled(placed > 0) end
     o.lang:SetLabel(format(L["Langue : %s"], L[LANG_LABEL[s.lang] or LANG_LABEL.auto]))
 end
 

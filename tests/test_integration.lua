@@ -120,7 +120,8 @@ S:Slash("/bagrat sort"); S:Advance(25)
 check(S.pickups == 0, "re-trier un sac trié ne bouge rien (" .. S.pickups .. ")")
 S:AssertNoErrors("tri")
 
--- sans verrou, mode auto : un clic = un tri serveur, anti-rebond
+BagRatDB.settings.sortMode = "server"
+-- sans verrou, mode serveur : un clic = un tri serveur, anti-rebond
 BR.Locks:Toggle(0, 3, false)
 S.serverSorts = 0
 S:Slash("/bagrat sort"); S:Slash("/bagrat sort"); S:Advance(0.5)

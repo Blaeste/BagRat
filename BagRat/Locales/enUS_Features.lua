@@ -73,8 +73,8 @@ EN["Remplacer les sacs"] = "Replace bags"
 EN["Remplacer la banque"] = "Replace bank"
 EN["Bouton de la minimap"] = "Minimap button"
 EN["(après /reload)"] = "(after /reload)"
-EN["Auto : tri du serveur, sauf si un cadenas est posé (alors tri Bag Rat, qui le respecte)."] =
-    "Auto: server sort, unless a lock is set (then Bag Rat sort, which respects it)."
+EN["Bag Rat : rapide, respecte les cadenas. Serveur : le tri du jeu, seulement sans cadenas."] =
+    "Bag Rat: fast, respects padlocks. Server: the game's own sort, only without padlocks."
 EN["Retirer tous les verrous (%d)"] = "Remove all locks (%d)"
 EN["Enregistré : tape /reload pour l'appliquer."] = "Saved: type /reload to apply."
 EN["Langue enregistrée : tape /reload pour l'appliquer."] = "Language saved: type /reload to apply."
@@ -99,3 +99,12 @@ EN["Clic gauche : sacs"] = "Left-click: bags"
 EN["Clic droit : options"] = "Right-click: options"
 EN["Glisser : déplacer le bouton"] = "Drag: move the button"
 EN["  max : %.1f ms, dernière : %.1f ms, %d mises en page, %d lentes"] = "  max: %.1f ms, last: %.1f ms, %d layouts, %d slow"
+
+-- 0.2.0
+EN["Cacher les objets de quête dans un tiroir"] = "Hide quest items in a drawer"
+EN["Cacher les clés dans un tiroir"] = "Hide keys in a drawer"
+EN["Icônes : vendre, désenchanter, enchères"] = "Icons: vendor, disenchant, auction"
+EN["Oublier mes rangements (%d)"] = "Forget my placements (%d)"
+EN["Tout est revenu dans sa catégorie automatique."] = "Everything is back in its automatic category."
+EN["Ranger dans…"] = "Move to…"
+EN["Catégorie automatique"] = "Automatic category"

@@ -76,8 +76,11 @@ function Sort:Plan(snapshot, opts)
     end
     local n = #slots
     local moves = {}
+    -- chaque mouvement retient ce qu'il s'attend à trouver : l'exécuteur ne le lance que si c'est vraiment là
     local function Emit(a, b)
-        moves[#moves + 1] = { fromBag = slots[a].bag, fromSlot = slots[a].slot, toBag = slots[b].bag, toSlot = slots[b].slot }
+        local x, y = cur[a], cur[b]
+        moves[#moves + 1] = { fromBag = slots[a].bag, fromSlot = slots[a].slot, toBag = slots[b].bag, toSlot = slots[b].slot,
+            id = x and x.itemID, count = x and x.count, toID = y and y.itemID or nil, toCount = y and y.count or nil }
     end
     local function Free(i) return not slots[i].locked end
 
@@ -156,6 +159,62 @@ function Sort:Plan(snapshot, opts)
         Emit(a, b)
         cur[a], cur[b] = cur[b], cur[a]
     end
+
+    -- 3a) sacs normaux : un rangement est une permutation ; chacun de ses cycles se fait en DEUX séries d'échanges
+    -- indépendants (deux symétries). L'exécuteur peut donc lancer chaque série d'un coup au lieu d'attendre le
+    -- serveur après chaque objet. Un cycle qui passe par un sac spécial est laissé à la méthode prudente (3b).
+    local source, taken = {}, {}                        -- source[t] = emplacement dont le contenu doit aller en t
+    for i = 1, n do
+        if not done[i] and ((target[i] and Same(cur[i], target[i])) or (not target[i] and not cur[i])) then
+            source[i], taken[i] = i, true
+        end
+    end
+    for _, t in ipairs(order) do
+        if not source[t] then
+            for i = 1, n do
+                if not done[i] and not taken[i] and Same(cur[i], target[t]) then
+                    source[t], taken[i] = i, true
+                    break
+                end
+            end
+        end
+    end
+    local spare = {}
+    for i = 1, n do if not done[i] and not taken[i] then spare[#spare + 1] = i end end
+    local k = 0
+    for i = 1, n do
+        if not done[i] and not source[i] and not target[i] then
+            k = k + 1
+            source[i] = spare[k]
+        end
+    end
+    local seen = {}
+    for first = 1, n do
+        if source[first] and source[first] ~= first and not seen[first] then
+            local cycle, i, ok = {}, first, true        -- cycle[j + 1] = là où va le contenu de cycle[j]
+            while i and not seen[i] do
+                seen[i] = true
+                table.insert(cycle, 1, i)
+                if slots[i].family ~= 0 then ok = false end
+                i = source[i]
+            end
+            if i ~= first then ok = false end
+            local len = #cycle
+            local function Mirror(shift)                -- échange j <-> (shift - j), positions 0..len-1
+                for j = 0, len - 1 do
+                    local o = (shift - j) % len
+                    if j < o then
+                        local p, q = cycle[j + 1], cycle[o + 1]
+                        if not cur[p] then p, q = q, p end   -- on prend toujours un emplacement plein
+                        if cur[p] and not Same(cur[p], cur[q]) then Swap(p, q) end
+                    end
+                end
+            end
+            if ok then Mirror(0); Mirror(1) end
+        end
+    end
+
+    -- 3b) ce qui reste (sacs spéciaux)
     for _, t in ipairs(order) do
         local want = target[t]
         if not Same(cur[t], want) then
@@ -255,7 +314,9 @@ end
 -- Exécuteur pas à pas
 ---------------------------------------------------------------------------
 local MAX_TIME = 20                                     -- secondes
-local STEP = 0.05                                       -- cadence de vérification
+local STEP = 0.03                                       -- cadence de vérification
+local BATCH = 20                                        -- déplacements lancés au plus à chaque vérification
+local PATIENCE = 1                                      -- s sans pouvoir avancer avant de refaire le plan
 local SERVER_COOLDOWN = 3                               -- anti-rebond du tri serveur
 
 local run                                               -- état du tri en cours (nil = rien)
@@ -275,7 +336,7 @@ local function BagsFor(which)
         if which ~= "bank" then for b = 0, last do list[#list + 1] = b end end
     end
     for _, b in ipairs(list) do
-        if b ~= KEYRING_CONTAINER and b ~= -2 then bags[#bags + 1] = b end   -- le trousseau ne se trie pas
+        if not (BR.Keyring and b == BR:Keyring()) and b ~= -2 then bags[#bags + 1] = b end   -- le trousseau ne se trie pas
     end
     return bags
 end
@@ -314,6 +375,15 @@ local function Replan()
     return moves
 end
 
+local function Key(bag, slot) return bag * 1000 + slot end
+
+-- l'emplacement contient-il exactement ce que le plan attend (id nil = vide), et est-il libre ?
+local function Holds(bag, slot, id, count)
+    local info = C_Container.GetContainerItemInfo(bag, slot)
+    if not info or not info.itemID then return id == nil end
+    return info.itemID == id and (info.stackCount or 1) == count and not info.isLocked
+end
+
 local function Step(_, elapsed)
     local r = run
     if not r then return end
@@ -323,15 +393,22 @@ local function Step(_, elapsed)
     if r.which == "bank" and BR.atBank == false then return Finish(L["Tri interrompu : la banque est fermée."]) end
     if r.clock > MAX_TIME then return Finish(L["Tri arrêté : trop long (20 s). Relance-le si besoin."]) end
     if r.acc < (r.wait or STEP) then return end
+    local waited = r.acc
     r.acc, r.wait = 0, nil
 
-    -- on attend que les deux emplacements du dernier mouvement soient libérés par le serveur
-    if r.last then
-        if CursorBusy() or SlotBusy(r.last.fromBag, r.last.fromSlot) or SlotBusy(r.last.toBag, r.last.toSlot) then return end
-        r.last = nil
-    end
+    if CursorBusy() then return Finish(L["Tri arrêté : le curseur tient un objet."]) end
 
-    if not r.moves or r.index > #r.moves then
+    -- tout est lancé : on attend que le serveur ait rendu les emplacements, puis on vérifie avec un nouveau plan
+    if r.queue and #r.queue == 0 then
+        r.idle = r.idle + waited
+        if r.idle < PATIENCE then
+            for _, m in ipairs(r.flight) do
+                if SlotBusy(m.fromBag, m.fromSlot) or SlotBusy(m.toBag, m.toSlot) then return end
+            end
+        end
+        r.queue = nil
+    end
+    if not r.queue then
         local moves = Replan()
         if not moves then return end
         if #moves == 0 then
@@ -346,20 +423,37 @@ local function Step(_, elapsed)
             r.stall = 0
         end
         r.prev = #moves
-        r.moves, r.index = moves, 1
+        r.queue, r.flight, r.idle = moves, {}, 0
     end
 
-    local m = r.moves[r.index]
-    r.index = r.index + 1
-    if r.total >= r.cap then return Finish(L["Tri arrêté : trop de déplacements, par sécurité."]) end
-    if CursorBusy() then return Finish(L["Tri arrêté : le curseur tient un objet."]) end
-    C_Container.PickupContainerItem(m.fromBag, m.fromSlot)
-    C_Container.PickupContainerItem(m.toBag, m.toSlot)
-    r.total = r.total + 1
-    if CursorBusy() then                                -- le jeu a refusé : on repose et on arrête net
-        return Finish(L["Tri arrêté : le jeu a refusé un déplacement."])
+    -- lance tous les mouvements prêts ; un mouvement qui attend bloque ceux d'après qui touchent ses emplacements
+    local rest, blocked, sent = {}, {}, 0
+    for _, m in ipairs(r.queue) do
+        local a, b = Key(m.fromBag, m.fromSlot), Key(m.toBag, m.toSlot)
+        if sent < BATCH and not blocked[a] and not blocked[b]
+            and Holds(m.fromBag, m.fromSlot, m.id, m.count) and Holds(m.toBag, m.toSlot, m.toID, m.toCount) then
+            if r.total >= r.cap then return Finish(L["Tri arrêté : trop de déplacements, par sécurité."]) end
+            C_Container.PickupContainerItem(m.fromBag, m.fromSlot)
+            C_Container.PickupContainerItem(m.toBag, m.toSlot)
+            if run ~= r then return end                 -- arrêté par un événement pendant le mouvement
+            r.total = r.total + 1
+            sent = sent + 1
+            if CursorBusy() then                        -- le jeu a refusé : on repose et on arrête net
+                return Finish(L["Tri arrêté : le jeu a refusé un déplacement."])
+            end
+            r.flight[#r.flight + 1] = m
+        else
+            rest[#rest + 1] = m
+        end
+        blocked[a], blocked[b] = true, true             -- même lancé : le suivant attend la réponse du serveur
     end
-    r.last = m
+    r.queue = rest
+    if sent > 0 then
+        r.idle = 0
+    else
+        r.idle = r.idle + waited
+        if r.idle >= PATIENCE then r.queue = nil end    -- le sac a changé entre-temps : nouveau plan
+    end
 end
 
 -- tri Bag Rat (respecte les verrous) ; which = "inventory" | "bank"
@@ -370,7 +464,7 @@ function Sort:Start(which)
     if CursorBusy() then return Say(L["Lâche d'abord l'objet que tu tiens."]) end
     if which == "bank" and not BR.atBank then return Say(L["Ouvre la banque pour la trier."]) end
     if not (C_Container and C_Container.PickupContainerItem) or not runner then return end
-    run = { which = which, bags = BagsFor(which), clock = 0, acc = STEP, total = 0, index = 1, stall = 0, waitInfo = 0 }
+    run = { which = which, bags = BagsFor(which), clock = 0, acc = STEP, total = 0, idle = 0, flight = {}, stall = 0, waitInfo = 0 }
     runner:SetScript("OnUpdate", Step)
 end
 
@@ -403,15 +497,14 @@ function Sort:Server(which)
 end
 
 -- point d'entrée du bouton « Trier » et de /bagrat sort
--- auto : serveur s'il n'y a aucun verrou dans ces sacs, sinon Bag Rat. server : idem (le serveur ignore les verrous,
--- on ne trahit pas un cadenas). addon : toujours Bag Rat.
+-- Bag Rat (défaut) : rapide, respecte les cadenas. server : le tri du jeu, seulement s'il n'y a aucun cadenas dans ces
+-- sacs (il les ignorerait) et pas de sens inverse.
 function Sort:Run(which)
     which = which or "inventory"
-    local mode = Settings().sortMode or "auto"
-    if mode ~= "addon" then
+    if Settings().sortMode == "server" then
         local locked = BR.Locks and BR.Locks:AnyIn(BagsFor(which))
         if not locked and not Settings().reverseSort then return Sort:Server(which) end
-        if locked and mode == "server" then Say(L["Des verrous sont posés : tri Bag Rat pour les respecter."]) end
+        if locked then Say(L["Des verrous sont posés : tri Bag Rat pour les respecter."]) end
     end
     return Sort:Start(which)
 end
