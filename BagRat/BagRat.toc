@@ -2,7 +2,7 @@
 ## Title: Bag Rat
 ## Notes: All-in-one bags and bank: categories, search, safe sorting, locked slots. Built for WoW Forever.
 ## Notes-frFR: Sacs et banque tout-en-un : catégories, recherche, tri sûr, emplacements verrouillés. Pensé pour WoW Forever.
-## Version: 0.2.3
+## Version: 0.3.0
 ## Author: Blaeste
 ## SavedVariables: BagRatDB
 ## IconTexture: Interface\AddOns\BagRat\Logo
@@ -14,6 +14,7 @@ Locales\enUS_Core.lua
 Locales\enUS_UI.lua
 Locales\enUS_Features.lua
 Core.lua
+Guild.lua
 Data.lua
 Categories.lua
 Search.lua
@@ -24,6 +25,7 @@ Frame.lua
 Drop.lua
 Sale.lua
 Need.lua
+Guard.lua
 Track.lua
 Blizzard.lua
 Locks.lua

@@ -72,8 +72,8 @@ local function Catcher(b)
     c:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local rec = BR.Data and BR.Data:GetItem(b.brBag, b.brSlot)
-        if rec and GameTooltip.SetBagItem then
-            GameTooltip:SetBagItem(b.brBag, b.brSlot)
+        if rec then
+            BR:ShowSlotTooltip(b.brBag, b.brSlot)
         else
             GameTooltip:SetText(L["Emplacement vide"], 1, 1, 1)
         end
@@ -90,7 +90,12 @@ end
 
 local function Create(bag, slot, parent)
     local name = "BagRat" .. "Bag" .. Tag(bag) .. "Item" .. slot
-    local ok, b = pcall(CreateFrame, "ItemButton", name, parent, "ContainerFrameItemButtonTemplate")
+    local ok, b
+    if BR:IsGuildBag(bag) then
+        ok, b = true, BR.Guild:CreateButton(name, parent, bag, slot)
+    else
+        ok, b = pcall(CreateFrame, "ItemButton", name, parent, "ContainerFrameItemButtonTemplate")
+    end
     if not ok or not b then
         b = CreateFrame("Button", name, parent, "ContainerFrameItemButtonTemplate")
     end
@@ -157,6 +162,7 @@ local function Create(bag, slot, parent)
         GameTooltip:AddLine(L["Glisse un objet ici pour le ranger."], 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
+    if BR.Guard and not BR:IsGuildBag(bag) then BR.Guard:Watch(b) end    -- « tu es sûr ? » (Guard.lua)
     b.brCatch = Catcher(b)
     b:Hide()
     return b
@@ -255,6 +261,10 @@ function IB:UpdateLock(b, rec)
     rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
     local locked = BR.Locks and BR.Locks.IsLocked and BR.Locks:IsLocked(b.brBag, b.brSlot, rec and rec.itemID) or false
     b.brLock:SetShown(locked and true or false)
+    if rec then
+        local grey = Settings().dimJunk ~= false and rec.isJunk and not (BR.Sale and BR.Sale:JunkLikeVendor(rec, locked))
+        SetItemButtonDesaturated(b, (rec.locked or grey) and true or false)
+    end
     local color = BR.Sale and BR.Sale:Mode() == "color" and BR.Sale.COLOR[BR.Sale:Verdict(rec, locked) or ""] or nil
     if color ~= b.brColor then
         b.brColor = color
@@ -313,8 +323,6 @@ function IB:Update(b)
         SetItemButtonTexture(b, rec.icon or 134400)
         SetItemButtonCount(b, rec.count or 1)
         SetQuality(b, rec)
-        local dim = rec.locked or (s.dimJunk ~= false and rec.isJunk)
-        SetItemButtonDesaturated(b, dim and true or false)
         if SetItemButtonTextureVertexColor then SetItemButtonTextureVertexColor(b, 1, 1, 1) end
         local q = b.brQuest
         if q then
@@ -365,7 +373,7 @@ function IB:UpdateOne(bag, slot)
     if b and b:IsVisible() then
         -- verrou « objet au curseur » : lu en direct (la donnée scannée peut avoir un lot de retard)
         local rec = BR.Data and BR.Data.GetItem and BR.Data:GetItem(bag, slot)
-        local info = rec and C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
+        local info = rec and BR:SlotInfo(bag, slot)
         if info then rec.locked = info.isLocked and true or false end
         self:Update(b)
     end

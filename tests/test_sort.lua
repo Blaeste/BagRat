@@ -369,6 +369,7 @@ do
     BR.InventoryBags = function() return { 0, 1 } end
     BR.db = { settings = { sortMode = "addon" } }
     BR.char = { lockedSlots = {}, lockedItems = {} }
+    LoadAddonFile("Guild.lua", ens)
     LoadAddonFile("Locks.lua", ens)
     LoadAddonFile("Sort.lua", ens)
     local runner = frames[#frames]

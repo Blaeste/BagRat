@@ -78,15 +78,22 @@ end
 ---------------------------------------------------------------------------------------------------
 -- Banque
 ---------------------------------------------------------------------------------------------------
+local function Tiny()
+    if not B.tiny then
+        B.tiny = CreateFrame("Frame", nil, UIParent)
+        B.tiny:SetSize(1, 1)
+        B.tiny:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+        B.tiny:SetScale(0.001)
+        B.tiny:SetAlpha(0)
+    end
+    return B.tiny
+end
+
 local function TakeBank()
     if B.bankHooked or not BankFrame then return end
     B.bankHooked = true
     B.bankParent = BankFrame:GetParent() or UIParent
-    B.tiny = CreateFrame("Frame", nil, UIParent)
-    B.tiny:SetSize(1, 1)
-    B.tiny:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
-    B.tiny:SetScale(0.001)
-    B.tiny:SetAlpha(0)
+    Tiny()
     local function hide(self)
         if Settings().replaceBank ~= false and self:GetParent() ~= B.tiny then self:SetParent(B.tiny) end
     end
@@ -103,6 +110,46 @@ local function OnBankOpened()
     if BankFrame and BankFrame:IsShown() and BankFrame:GetParent() ~= B.tiny then BankFrame:SetParent(B.tiny) end
     BR.UI:Show("bank")
     if Settings().replaceBags ~= false then BR.UI:Show("inventory") end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Banque de guilde : même méthode (jamais cachée, seulement reparentée). Son cadre n'existe qu'une fois chargé par le
+-- jeu, parfois juste APRÈS l'événement d'ouverture : on repasse un peu plus tard.
+---------------------------------------------------------------------------------------------------
+local function GrabGuild()
+    local f = _G.GuildBankFrame
+    if not (f and BR.atGuild) then return end
+    if not B.guildHooked then
+        B.guildHooked = true
+        B.guildParent = f:GetParent() or UIParent
+        f:HookScript("OnShow", function() if BR.atGuild then GrabGuild() end end)
+        f:HookScript("OnHide", function(self)
+            if self:GetParent() == B.tiny then self:SetParent(B.guildParent) end
+        end)
+    end
+    if B.gameGuild or B.rival or Settings().replaceBank == false then return end
+    if f:IsShown() and f:GetParent() ~= B.tiny then f:SetParent(Tiny()) end
+end
+
+local function OnGuildOpened()
+    if B.rival or Settings().replaceBank == false then return end
+    B.gameGuild = false
+    GrabGuild()
+    for _, t in ipairs({ 0, 0.1, 0.5 }) do BR:After(t, GrabGuild) end
+    BR.UI:Show("guild")
+    if Settings().replaceBags ~= false then BR.UI:Show("inventory") end
+end
+
+-- rend la main à la fenêtre du jeu (argent, journal, onglets), sans quitter le coffre
+function B.ShowGameGuild()
+    local f = _G.GuildBankFrame
+    if not (BR.atGuild and f and f:IsShown()) then return BR.Print(L["La fenêtre du jeu n'est pas disponible."]) end
+    B.gameGuild = true
+    local w = BR.UI:Window("guild")
+    w.handOver = true
+    BR.UI:Hide("guild")
+    w.handOver = nil
+    f:SetParent(B.guildParent or UIParent)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -145,4 +192,13 @@ end
 if BR.On then
     BR:On("LOGIN", Init)
     BR:On("BANK_OPENED", OnBankOpened)
+    BR:On("GUILD_OPENED", OnGuildOpened)
+    BR:On("LOGIN", function()
+        if not (BR.UI and BR.UI.AddHeaderButton) then return end
+        BR.UI:AddHeaderButton("gameGuild", {
+            icon = "Interface\\Icons\\INV_Misc_Coin_02", order = 40, where = "guild",
+            tooltip = L["Fenêtre du jeu"] .. "\n|cffaaaaaa" .. L["Argent, journal, achat d'onglets."] .. "|r",
+            onClick = function() B.ShowGameGuild() end,
+        })
+    end)
 end

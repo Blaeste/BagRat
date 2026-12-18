@@ -28,7 +28,7 @@ local function SlotKey(bag, slot) return bag .. ":" .. slot end
 local function ItemAt(bag, slot)
     local rec = BR.Data and BR.Data.GetItem and BR.Data:GetItem(bag, slot)
     if rec and rec.itemID then return rec.itemID end
-    if C_Container and C_Container.GetContainerItemID then return C_Container.GetContainerItemID(bag, slot) end
+    return BR:SlotID(bag, slot)
 end
 
 -- verrou d'emplacement OU d'objet ; itemID facultatif (lu dans le sac s'il manque)
@@ -165,20 +165,25 @@ end
 function Locks:Clean()
     local slots = Store(true)
     if not (slots and C_Container and C_Container.GetContainerItemID) then return end
+    local function HasItem(bag)
+        for slot = 1, BR:NumSlots(bag) do if BR:SlotID(bag, slot) then return true end end
+        return false
+    end
     local loaded = false                                  -- à la connexion, tous les sacs peuvent paraître vides un instant
     for _, bag in ipairs(BR:InventoryBags()) do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            if C_Container.GetContainerItemID(bag, slot) then loaded = true; break end
-        end
-        if loaded then break end
+        if HasItem(bag) then loaded = true; break end
     end
     if not loaded then return end
+    local function Readable(bag)
+        if BR:IsGuildBag(bag) then return BR.atGuild and HasItem(bag) end   -- un onglet pas encore reçu paraît vide
+        return not BR:IsBankBag(bag) or BR.atBank
+    end
     local gone
     for key in pairs(slots) do
         local bag, slot = key:match("^(%-?%d+):(%d+)$")
         bag, slot = tonumber(bag), tonumber(slot)
-        if bag and (not BR:IsBankBag(bag) or BR.atBank) and slot <= (C_Container.GetContainerNumSlots(bag) or 0)
-            and not C_Container.GetContainerItemID(bag, slot) then
+        if bag and Readable(bag) and slot <= BR:NumSlots(bag)
+            and not BR:SlotID(bag, slot) then
             gone = gone or {}
             gone[#gone + 1] = key
         end
@@ -209,9 +214,8 @@ function Locks:AnyIn(bags)
         if b and inSet[b] then return true end
     end
     if next(items) == nil then return false end
-    if not (C_Container and C_Container.GetContainerNumSlots) then return true end
     for _, b in ipairs(bags) do
-        for s = 1, C_Container.GetContainerNumSlots(b) or 0 do
+        for s = 1, BR:NumSlots(b) do
             local id = ItemAt(b, s)
             if id and items[id] then return true end
         end

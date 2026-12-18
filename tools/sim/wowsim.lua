@@ -229,6 +229,10 @@ Templates.ContainerFrameItemButtonTemplate = function(b)
     b.SetMatchesSearch = function(s, v) s._matches = v end
     b._isTemplate = "ContainerFrameItemButtonTemplate"
 end
+Templates.ItemButtonTemplate = function(b)
+    b.icon, b.IconBorder = NewObject("Texture", nil, b), NewObject("Texture", nil, b)
+    b.Count = NewObject("FontString", nil, b)
+end
 Templates.BackdropTemplate = function(f) f.SetBackdrop = noop; f.SetBackdropColor = noop; f.SetBackdropBorderColor = noop end
 Templates.UIPanelButtonTemplate = function(f) f.Text = NewObject("FontString", nil, f) end
 Templates.SearchBoxTemplate = function(f) f.Instructions = NewObject("FontString", nil, f); f.clearButton = NewObject("Button", nil, f) end
@@ -239,6 +243,7 @@ G.CreateFrame = function(kind, name, parent, templates)
     local f = NewObject(kind, name, parent)
     if kind == "EditBox" or kind == "ScrollFrame" then f._shown = true end
     f._templates = templates
+    if kind == "ItemButton" and not templates then Templates.ItemButtonTemplate(f) end
     if templates then
         for t in tostring(templates):gmatch("[^,%s]+") do
             if Templates[t] then Templates[t](f) else S.unknownTemplates = S.unknownTemplates or {}; S.unknownTemplates[t] = true end
@@ -260,7 +265,8 @@ G.GameTooltip.SetOwner = noop
 G.GameTooltip.AddLine = function(t, l) t._lines = t._lines or {}; t._lines[#t._lines + 1] = l end
 G.GameTooltip.SetText = function(t, l) t._lines = { l } end
 G.GameTooltip.AddDoubleLine = noop
-G.GameTooltip.SetBagItem = noop
+G.GameTooltip.SetBagItem = function(_, bag) assert(bag < 1000, "SetBagItem sur la guilde") end
+G.GameTooltip.SetGuildBankItem = function(_, tab, slot) S.guildTip = { tab, slot } end
 G.GameTooltip.SetHyperlink = noop
 G.GameTooltip_Hide = function() G.GameTooltip:Hide() end
 G.ContainerFrameCombinedBags = NewObject("Frame", "ContainerFrameCombinedBags", G.UIParent)
@@ -726,7 +732,7 @@ G.C_Bank = {
 G.C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(t) return (t == 8 and S.atBank) or (t == 5 and S.atMerchant) end }
 G.C_CVar = { GetCVar = function() return nil end, SetCVar = noop, GetCVarBool = function() return false end, SetCVarBitfield = noop }
 G.GetCVar, G.SetCVar, G.GetCVarBool = G.C_CVar.GetCVar, G.C_CVar.SetCVar, G.C_CVar.GetCVarBool
-G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.2.3" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
+G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.3.0" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
 G.GetAddOnMetadata = G.C_AddOns.GetAddOnMetadata
 G.C_Timer = {
     After = function(sec, fn) S:After(sec, fn) end,
@@ -748,6 +754,71 @@ G.C_Timer = {
 }
 G.C_QuestLog = { IsQuestFlaggedCompleted = function() return false end }
 G.C_CurrencyInfo = { GetBackpackCurrencyInfo = function() return nil end }
+
+-- banque de guilde : onglet N rangé dans S.bags[1000 + N] ; C_Container refuse ces numéros (une fuite = une erreur)
+do
+    local pickup, info = G.C_Container.PickupContainerItem, ItemInfoTable
+    for k, fn in pairs(G.C_Container) do
+        G.C_Container[k] = function(bag, ...)
+            assert(type(bag) ~= "number" or bag < 1000, "C_Container." .. k .. " appelé sur la guilde")
+            return fn(bag, ...)
+        end
+    end
+    S.guildTabs, S.guildTab, S.guildMoney, S.guildQueries, S.guildLoaded = {}, 1, 987654, {}, {}
+    local function Loaded(tab, slot) return S.atGuild and S.guildLoaded[tab] and S:Get(1000 + tab, slot) end
+    G.GetNumGuildBankTabs = function() return #S.guildTabs end
+    G.GetGuildBankTabInfo = function(tab)
+        local t = S.guildTabs[tab]
+        if t then return t.name, t.icon, t.view ~= false, t.deposit ~= false, t.withdraw or -1, t.left or -1 end
+    end
+    G.GetCurrentGuildBankTab = function() return S.guildTab end
+    G.SetCurrentGuildBankTab = function(tab) S.guildTab = tab end
+    G.QueryGuildBankTab = function(tab)
+        S.guildQueries[#S.guildQueries + 1] = tab
+        S:After(0.2, function() S.guildLoaded[tab] = true; S:Fire("GUILDBANKBAGSLOTS_CHANGED") end)
+    end
+    G.GetGuildBankItemLink = function(tab, slot) local x = Loaded(tab, slot); return x and S:Link(x.id) end
+    G.GetGuildBankItemInfo = function(tab, slot)
+        local i = Loaded(tab, slot) and info(1000 + tab, slot)
+        if i then return i.iconFileID, i.stackCount, i.isLocked, false, i.quality end
+    end
+    G.PickupGuildBankItem = function(tab, slot)
+        S.guildPicks = (S.guildPicks or 0) + 1
+        pickup(1000 + tab, slot)
+    end
+    G.AutoStoreGuildBankItem = function(tab, slot) S.guildStored = { tab, slot } end
+    G.SplitGuildBankItem = function(tab, slot, n) S.guildSplit = { tab, slot, n } end
+    G.GetGuildBankMoney = function() return S.guildMoney end
+    G.CloseGuildBankFrame = function() S:CloseGuild() end
+    local fire = nil
+    function S:OpenGuild()
+        if not fire then                                  -- une case de guilde n'émet pas les événements des sacs
+            fire = S.Fire
+            S.Fire = function(s, e, a, ...)
+                if (e == "BAG_UPDATE" or e == "ITEM_LOCK_CHANGED") and type(a) == "number" and a > 1000 then
+                    return fire(s, e == "BAG_UPDATE" and "GUILDBANKBAGSLOTS_CHANGED" or "GUILDBANK_ITEM_LOCK_CHANGED")
+                end
+                return fire(s, e, a, ...)
+            end
+        end
+        S.atGuild, S.guildLoaded, S.guildTab = true, {}, 1
+        S:Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 10)
+        if not G.GuildBankFrame then                      -- chargé par le jeu APRÈS l'événement
+            G.GuildBankFrame = NewObject("Frame", "GuildBankFrame", G.UIParent)
+            G.GuildBankFrame._shown = false
+        end
+        G.GuildBankFrame:Show()
+        S:Fire("GUILDBANKFRAME_OPENED")
+        S:Advance(0.8)
+    end
+    function S:CloseGuild()
+        if not S.atGuild then return end
+        S.atGuild = false
+        S.guildCloses = (S.guildCloses or 0) + 1
+        G.GuildBankFrame:Hide()
+        S:Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 10)
+    end
+end
 
 ----------------------------------------------------------------------------------------------------------------------
 -- moteur : événements, minuteurs, OnUpdate
@@ -802,6 +873,7 @@ function S:LoadAddon(savedVars)
     -- (crochets sur les fonctions et cadres du jeu, abonnements aux événements, minuteurs)
     for _, n in ipairs({ "ToggleAllBags", "OpenAllBags", "CloseAllBags", "ToggleBackpack", "OpenBackpack", "CloseBackpack",
         "ToggleBag", "OpenBag", "CloseBag", "ToggleBackpack_Combined" }) do G[n] = noop end
+    G.GuildBankFrame = nil
     for _, f in ipairs({ G.BankFrame, G.ContainerFrameCombinedBags }) do f._scripts = {}; f._parent = G.UIParent end
     for i = 1, 13 do local f = G["ContainerFrame" .. i]; f._scripts = {}; f._parent = G.UIParent end
     self.events, self.timers, self.frames = {}, {}, {}

@@ -6,7 +6,7 @@
 
 <p align="center"><b>All-in-one Bags, Bank &amp; Sort</b></p>
 
-<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.2.3</p>
+<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.3.0</p>
 
 ---
 
@@ -61,7 +61,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 
 ## Known limits
 
-- Version 0.2.3 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
+- Version 0.3.0 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
 - Account bank and buying bank tabs are not handled yet: use the game's bank for those.
 
 ## Privacy

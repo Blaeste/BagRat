@@ -22,7 +22,7 @@ function Drop:Source()
         end
     end
     local bag, slot = self.lastBag, self.lastSlot       -- dernier emplacement pris (ITEM_LOCK)
-    local info = bag and C_Container.GetContainerItemInfo(bag, slot)
+    local info = bag and BR:SlotInfo(bag, slot)
     if info and info.isLocked then return bag, slot end
 end
 
@@ -37,7 +37,7 @@ function Drop:Apply(win, bag, slot, hit)
         local target = BR.Data:GetItem(tb, ts)
         local same = target and target.itemID == rec.itemID and (tb ~= bag or ts ~= slot)
         if sec.key == "free" or (same and (target.maxStack or 1) > 1) then
-            C_Container.PickupContainerItem(tb, ts)      -- dépôt normal du jeu
+            BR:PickupSlot(tb, ts)      -- dépôt normal du jeu
             return true
         end
         if tb == bag and ts == slot then ClearCursor(); return true end
@@ -81,7 +81,7 @@ end
 function Drop:Reset()
     local c = BR.char
     if not c then return end
-    BR.wipe(c.place); BR.wipe(c.order); BR.wipe(c.pins.inventory); BR.wipe(c.pins.bank)
+    BR.wipe(c.place); BR.wipe(c.order); BR.wipe(c.pins.inventory); BR.wipe(c.pins.bank); BR.wipe(c.pins.guild)
     BR.UI:Refresh(nil, true)
 end
 
@@ -157,7 +157,7 @@ end
 if BR.On then
     BR:On("ITEM_LOCK", function(_, bag, slot)
         if BR.Sort and BR.Sort:IsRunning() then return end
-        local info = C_Container.GetContainerItemInfo(bag, slot)
+        local info = BR:SlotInfo(bag, slot)
         if info and info.isLocked then Drop.lastBag, Drop.lastSlot = bag, slot end
         Drop:Update()
     end)

@@ -9,6 +9,7 @@ local ns = { L = setmetatable({}, { __index = function(_, k) return k end }), BR
 local BR = ns.BR
 BR.Fire = function(_, msg) fired[#fired + 1] = msg end
 BR.Print = function() end
+LoadAddonFile("Guild.lua", ns)
 LoadAddonFile("Locks.lua", ns)
 local Locks = BR.Locks
 

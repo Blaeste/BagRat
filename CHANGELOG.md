@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Guild bank: same views, search, padlocks, colors and sort as your bags, one tab at a time. Money, log and tab purchase stay in the game window, one click away.
+- Sorting a guild tab asks for a second click first, because the whole guild sees the result.
+- Bag Rat now asks before you sell a locked item to a vendor, or one that is better off at the auction house or disenchanted. Same question at the auction house and when disenchanting.
+- With Hammer & Dust and the colors on, grey items look like the other items to sell to a vendor: same coin, same background, no longer greyed out.
+
 ## 0.2.3
 
 - Items to sell can now be colored inside the main bag (blue: auction house, purple: disenchant, gold: vendor), and the sort groups them at the end of the bag. Separate sections are still available in the options.

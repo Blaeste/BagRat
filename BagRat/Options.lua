@@ -48,6 +48,7 @@ local GENERAL_CHECKS = {
     { "Remplacer les sacs", "replaceBags", true },
     { "Remplacer la banque", "replaceBank", true },
     { "Bouton de la minimap", "minimap" },
+    { "Demander avant une vente douteuse", "sellGuard" },
 }
 local LANG_ORDER = { "auto", "fr", "en" }
 local LANG_LABEL = { auto = "Auto", fr = "Français", en = "English" }
@@ -69,6 +70,7 @@ local function Apply(key)
     elseif UI and UI.Refresh then
         UI:Refresh("inventory", true)
         UI:Refresh("bank", true)
+        UI:Refresh("guild", true)
     end
     if BR.Fire then BR:Fire("SETTINGS_CHANGED", key) end
 end
@@ -280,6 +282,7 @@ local function Reset(arg)
     if BR.UI and BR.UI.Refresh then
         BR.UI:Refresh("inventory", true)
         BR.UI:Refresh("bank", true)
+        BR.UI:Refresh("guild", true)
     end
     Say(L["Positions et échelle remises à zéro. (Pour les verrous : /bagrat reset verrous)"])
 end
@@ -300,7 +303,7 @@ function Options.Slash(msg)
     elseif cmd == "options" or cmd == "config" or cmd == "o" then
         Options:Toggle()
     elseif cmd == "sort" or cmd == "trier" or cmd == "tri" then
-        if BR.Sort then BR.Sort:Run((arg == "bank" or arg == "banque") and "bank" or "inventory") end
+        if BR.Sort then BR.Sort:Run((arg == "bank" or arg == "banque") and "bank" or (arg == "guild" or arg == "guilde") and "guild" or "inventory") end
     elseif cmd == "stats" then
         ShowStats()
     elseif cmd == "reset" then

@@ -58,7 +58,7 @@ function Data:KindOf(bag, family)
         end
         return "special"
     end
-    if BR:IsBankBag(bag) then return "bank" end
+    if BR:IsBankBag(bag) or BR:IsGuildBag(bag) then return "bank" end
     return "bag"
 end
 
@@ -69,11 +69,15 @@ local C = C_Container or {}
 
 local function numSlots(bag)
     if BR.Keyring and bag == BR:Keyring() then return BR:KeyringSize() end
-    if C.GetContainerNumSlots then return C.GetContainerNumSlots(bag) or 0 end
-    return 0
+    return BR:NumSlots(bag)
 end
 
 local function freeSlots(bag)
+    if BR:IsGuildBag(bag) then
+        local n = 0
+        for slot = 1, BR:NumSlots(bag) do if not BR:SlotID(bag, slot) then n = n + 1 end end
+        return n, 0
+    end
     if C.GetContainerNumFreeSlots then
         local free, family = C.GetContainerNumFreeSlots(bag)
         return free or 0, family or 0
@@ -103,14 +107,14 @@ end
 
 -- infos de quête : table moderne {isQuestItem, questID, isActive} ou trois valeurs (ancien client)
 local function questInfo(bag, slot)
-    if not C.GetContainerItemQuestInfo then return false, nil, false end
+    if BR:IsGuildBag(bag) or not C.GetContainerItemQuestInfo then return false, nil, false end
     local a, b, c = C.GetContainerItemQuestInfo(bag, slot)
     if type(a) == "table" then return a.isQuestItem and true or false, a.questID, a.isActive and true or false end
     return a and true or false, b, c and true or false
 end
 
 local function isNewItem(bag, slot)
-    if C_NewItems and C_NewItems.IsNewItem then return C_NewItems.IsNewItem(bag, slot) and true or false end
+    if not BR:IsGuildBag(bag) and C_NewItems and C_NewItems.IsNewItem then return C_NewItems.IsNewItem(bag, slot) and true or false end
     return false
 end
 
@@ -213,6 +217,10 @@ local function bagLook(info, bag, kind)
         name, icon = L["Sac à dos"], ICON_BACKPACK
     elseif kind == "keyring" then
         name, icon = L["Trousseau"], ICON_KEYRING
+    elseif BR:IsGuildBag(bag) then
+        local tabName, tabIcon = BR.Guild:TabInfo(bag)
+        name, icon = tabName, goodIcon(tabIcon)
+        if not name or name == "" then name = L["Onglet %d"]:format(bag - BR.Guild.BASE) end
     elseif bag == (BANK_CONTAINER or -1) then
         name, icon = L["Banque"], ICON_BANK
     else
@@ -251,7 +259,7 @@ end
 
 local function saveV2(info)
     local char = BR.char
-    if not char then return end
+    if not char or BR:IsGuildBag(info.bag) then return end   -- la guilde n'appartient pas au personnage
     local isBank = BR:IsBankBag(info.bag)
     local root = isBank and char.bank or char.bags
     if not root then return end
@@ -279,7 +287,7 @@ end
 
 -- remplit rec pour (bag, slot) ; renvoie false si l'emplacement est vide
 local function fillRec(rec, bag, slot, family)
-    local ci = C.GetContainerItemInfo and C.GetContainerItemInfo(bag, slot)
+    local ci = BR:SlotInfo(bag, slot)
     if not ci or not (ci.itemID or ci.hyperlink) then return false end
     local link, itemID = ci.hyperlink, ci.itemID
     rec.bag, rec.slot = bag, slot
@@ -358,7 +366,7 @@ function Data:GetBag(bag)
     local info = bags[bag]
     if info then return info end
     -- jamais lu : on lit maintenant, sauf la banque loin du banquier (vide mais jamais nil)
-    if BR:IsBankBag(bag) and not BR.atBank then
+    if (BR:IsBankBag(bag) and not BR.atBank) or (BR:IsGuildBag(bag) and not BR.atGuild) then
         info = emptyBag(bag)
         info.kind = "bank"
         bagLook(info, bag, "bank")

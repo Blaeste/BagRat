@@ -23,7 +23,7 @@ local TOP, FOOT, SIDE = 58, 34, 10          -- haut du contenu, hauteur du pied,
 local MIN_W = 330
 local BAR_ICON = 18
 
-local NAMES = { inventory = "BagRatInventoryFrame", bank = "BagRatBankFrame" }
+local NAMES = { inventory = "BagRatInventoryFrame", bank = "BagRatBankFrame", guild = "BagRatGuildFrame" }
 
 local function Settings() return BR.db and BR.db.settings or {} end
 local function Now() return GetTime and GetTime() or 0 end
@@ -37,13 +37,14 @@ Win.SIDE, Win.FOOT = SIDE, FOOT
 
 function Win:Bags()
     if self.which == "bank" then return BR.BankBags and BR:BankBags() or {} end
+    if self.which == "guild" then return BR:GuildBags() end
     return BR.InventoryBags and BR:InventoryBags() or { 0, 1, 2, 3, 4 }
 end
 
 function Win:Columns()
     local s = Settings()
     local c = s.columns or 10
-    if self.which == "bank" then c = s.bankColumns or (c + 4) end
+    if self.which ~= "inventory" then c = s.bankColumns or (c + 4) end
     return max(4, min(30, c))
 end
 
@@ -93,6 +94,7 @@ function Win:UpdateFooter()
     g.text:SetText(("%d / %d"):format(free, total))
     if self.money then
         local m = GetMoney and GetMoney() or 0
+        if self.which == "guild" then m = BR.atGuild and GetGuildBankMoney and GetGuildBankMoney() or 0 end
         self.money:SetText(GetMoneyString and GetMoneyString(m, true) or GetCoinTextureString and GetCoinTextureString(m) or tostring(m))
     end
     self:UpdateBagBar(bags)
@@ -103,10 +105,13 @@ end
 function Win:UpdateBagBar(bags)
     local bar = self.bagBar
     local s = Settings()
-    bar:SetShown(s.showBagBar ~= false)
+    local guild = self.which == "guild"                   -- guilde : tous les onglets, un clic pour en changer
+    if guild then bags = BR.Guild:Tabs() end
+    bar:SetShown(guild or s.showBagBar ~= false)
     local n = 0
     for _, bag in ipairs(bags) do
-        local info = BR.Data and BR.Data:GetBag(bag)
+        local info
+        if not guild then info = BR.Data and BR.Data:GetBag(bag) end
         n = n + 1
         local b = bar.buttons[n]
         if not b then
@@ -116,12 +121,14 @@ function Win:UpdateBagBar(bags)
             b.icon = b:CreateTexture(nil, "ARTWORK")
             b.icon:SetAllPoints()
             b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            Kit.Border(b, { 0, 0, 0 }, 1)
+            b.edge = Kit.Border(b, guild and { 1, 1, 1 } or { 0, 0, 0 }, 1)
             local hl = b:CreateTexture(nil, "HIGHLIGHT")
             hl:SetAllPoints()
             hl:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
             hl:SetBlendMode("ADD")
+            if guild then b:SetScript("OnClick", function(self) BR.Guild:Select(self.bag) end) end
             b:SetScript("OnEnter", function(self)
+                if guild then return BR.Guild:TabTooltip(self, self.bag) end
                 UI:HighlightBag(self.bag)
                 GameTooltip:SetOwner(self, "ANCHOR_TOP")
                 local i = BR.Data and BR.Data:GetBag(self.bag)
@@ -141,8 +148,17 @@ function Win:UpdateBagBar(bags)
             bar.buttons[n] = b
         end
         b.bag = bag
-        b.icon:SetTexture(info and info.icon or 134400)
-        b.icon:SetDesaturated(not info or (info.size or 0) == 0)
+        if guild then
+            local _, icon, viewable = BR.Guild:TabInfo(bag)
+            local on = bag == BR.Guild:Current()
+            b.icon:SetTexture(icon or 134400)
+            b.icon:SetDesaturated(not viewable)
+            b.icon:SetAlpha(on and 1 or 0.6)
+            b.edge:SetVertexColor(on and 1 or 0, on and 0.82 or 0, 0)
+        else
+            b.icon:SetTexture(info and info.icon or 134400)
+            b.icon:SetDesaturated(not info or (info.size or 0) == 0)
+        end
         b:Show()
     end
     for i = n + 1, #bar.buttons do bar.buttons[i]:Hide() end
@@ -191,7 +207,7 @@ local function Place(win)
     f:ClearAllPoints()
     if p and p[1] then
         f:SetPoint(p[1], UIParent, p[1], p[2] or 0, p[3] or 0)
-    elseif win.which == "bank" then
+    elseif win.which ~= "inventory" then
         f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -110)
     else
         -- à droite, à la place des sacs du jeu ; toujours ancrée en haut-gauche (rien ne glisse quand elle grandit)
@@ -306,7 +322,7 @@ local function Build(which)
     local win = setmetatable({ which = which, frame = f, headers = {}, placed = {}, sticky = {}, open = {}, needFull = true }, Win)
     f.brWin = win
 
-    local title = which == "bank" and L["Banque"] or L["Sacs"]
+    local title = which == "guild" and L["Banque de guilde"] or which == "bank" and L["Banque"] or L["Sacs"]
     local player = UnitName and UnitName("player")
     if player and which == "inventory" then title = (L["Sacs de %s"]):format(player) end
     if player and which == "bank" then title = (L["Banque de %s"]):format(player) end
@@ -411,7 +427,7 @@ local function Build(which)
 
     local gauge = CreateFrame("Frame", nil, foot)
     gauge:SetSize(110, 18)
-    if which == "inventory" then
+    if which ~= "bank" then                              -- sacs : ton argent ; guilde : celui du coffre
         local money = Kit.Text(foot, 12)
         money:SetPoint("RIGHT", foot, "RIGHT", 0, 0)
         money:SetJustifyH("RIGHT")
@@ -477,6 +493,7 @@ local function Build(which)
         UI:HighlightBag(nil)
         if PlaySound and SOUNDKIT and SOUNDKIT.IG_BACKPACK_CLOSE then PlaySound(SOUNDKIT.IG_BACKPACK_CLOSE) end
         if which == "inventory" and C_NewItems and C_NewItems.ClearAll then C_NewItems.ClearAll() end
+        if which == "guild" and not win.handOver then BR.Guild:Leave() end
         if which == "bank" and BR.atBank then
             if C_Bank and C_Bank.CloseBankFrame then C_Bank.CloseBankFrame()
             elseif CloseBankFrame then CloseBankFrame() end
@@ -616,6 +633,7 @@ UI.headerDefs.lock = {
 }
 UI.headerDefs.bagbar = {
     order = 30, where = "both",
+    shown = function(which) return which ~= "guild" end,   -- guilde : la barre sert à changer d'onglet
     icon = "Interface\\Icons\\INV_Misc_Bag_07",
     active = function() return Settings().showBagBar ~= false end,
     tooltip = function() return L["Afficher ou cacher la barre des sacs."] end,
@@ -664,7 +682,9 @@ if BR.On then
                     return
                 end
             end
-            if w.which == "inventory" or BR.atBank then Precreate(w, list) end
+            if w.which == "inventory" or (w.which == "bank" and BR.atBank) or (w.which == "guild" and BR.atGuild) then
+                Precreate(w, list)
+            end
             if not w:IsShown() then
                 w.needFull = true
                 return
@@ -704,9 +724,9 @@ if BR.On then
         UI:RefreshHeader()
     end)
     BR:On("MONEY", function()
-        local w = UI.windows.inventory
-        if w and w:IsShown() then w:UpdateFooter() end
+        for _, w in pairs(UI.windows) do if w.money and w:IsShown() then w:UpdateFooter() end end
     end)
+    BR:On("GUILD_CLOSED", function() UI:Hide("guild") end)
     local function Contextual()
         UI:RefreshHeader()
         local IB = BR.ItemButtons

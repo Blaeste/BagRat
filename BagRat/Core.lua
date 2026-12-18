@@ -6,7 +6,7 @@ local L = ns.L
 local BR = {}
 ns.BR = BR
 
-BR.VERSION = "0.2.3"
+BR.VERSION = "0.3.0"
 BR.IsForever = (WOW_PROJECT_ID == 18)
 BR.atBank = false
 BR.atMerchant = false
@@ -160,7 +160,7 @@ end
 
 function BR:IsBankBag(bag)
     if type(bag) ~= "number" then return false end
-    if bag == self:Keyring() then return false end
+    if bag == self:Keyring() or self:IsGuildBag(bag) then return false end
     if bag == BankContainer() or (REAGENTBANK_CONTAINER and bag == REAGENTBANK_CONTAINER) then return true end
     return bag > self:LastInventoryBag()
 end
@@ -180,7 +180,7 @@ BR.DEFAULTS = {
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,
         questDrawer = false, keyDrawer = false, saleIcons = true, saleMode = "off", questVerdict = true, ratSound = true, showTracking = true,
-        showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
+        sellGuard = true, showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
         collapsed = {},
         pos = {},
     },
@@ -214,7 +214,7 @@ local CHAR_DEFAULTS = {
     tracked = {},                       -- { itemID, ... } objets suivis en bas du sac
     place = {},                         -- [itemID] = catégorie choisie par le joueur
     order = {},                         -- [catégorie] = { itemID, ... } ordre choisi
-    pins = { inventory = {}, bank = {} },  -- [itemID] = { key, index } : place d'un objet verrouillé (vue catégories)
+    pins = { inventory = {}, bank = {}, guild = {} },  -- [itemID] = { key, index } : place d'un objet verrouillé (vue catégories)
 }
 
 -- BagRatDB.chars[royaume][nom] : créé au besoin
@@ -274,7 +274,7 @@ function BR:Flush()
     local Data = self.Data
     for bag in pairs(set) do
         -- un sac de banque ne se relit qu'à la banque (sinon on effacerait ce qu'on sait de lui)
-        if self:IsBankBag(bag) and not self.atBank then
+        if (self:IsBankBag(bag) and not self.atBank) or (self:IsGuildBag(bag) and not self.atGuild) then
             set[bag] = nil
         elseif Data and Data.ScanBag then
             local ok, err = pcall(Data.ScanBag, Data, bag)

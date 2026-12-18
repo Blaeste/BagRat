@@ -263,7 +263,7 @@ end
 -- Instantané du jeu (lecture directe de l'API : les données de Data peuvent avoir un lot de retard pendant le tri)
 ---------------------------------------------------------------------------
 local function BagFamily(bag)
-    if bag == 0 or not (C_Container and C_Container.GetContainerNumFreeSlots) then return 0 end
+    if bag == 0 or BR:IsGuildBag(bag) or not (C_Container and C_Container.GetContainerNumFreeSlots) then return 0 end
     local _, family = C_Container.GetContainerNumFreeSlots(bag)
     return family or 0
 end
@@ -287,8 +287,8 @@ function Sort:Snapshot(bags)
     for _, bag in ipairs(bags) do
         local family = BagFamily(bag)
         local frozen = reagentBag ~= nil and bag == reagentBag
-        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
+        for slot = 1, BR:NumSlots(bag) or 0 do
+            local info = BR:SlotInfo(bag, slot)
             local e = { bag = bag, slot = slot, family = family }
             if info and info.itemID then
                 local id = info.itemID
@@ -331,6 +331,8 @@ local MAX_TIME = 20                                     -- secondes
 local STEP = 0.03                                       -- cadence de vérification
 local BATCH = 20                                        -- déplacements lancés au plus à chaque vérification
 local PATIENCE = 1                                      -- s sans pouvoir avancer avant de refaire le plan
+-- guilde : un déplacement à la fois, sans se presser (le serveur est lent et toute la guilde regarde)
+local GUILD = { time = 300, step = 0.1, batch = 1, patience = 3, settle = 0.4 }
 local SERVER_COOLDOWN = 3                               -- anti-rebond du tri serveur
 
 local run                                               -- état du tri en cours (nil = rien)
@@ -343,6 +345,7 @@ local function Say(msg) if BR.Print then BR.Print(msg) end end
 
 local function BagsFor(which)
     local bags = {}
+    if which == "guild" then return BR:GuildBags() end
     local list = (which == "bank") and (BR.BankBags and BR:BankBags()) or (BR.InventoryBags and BR:InventoryBags())
     if not list then
         list = {}
@@ -356,7 +359,7 @@ local function BagsFor(which)
 end
 
 local function SlotBusy(bag, slot)
-    local info = C_Container.GetContainerItemInfo(bag, slot)
+    local info = BR:SlotInfo(bag, slot)
     return info and info.isLocked
 end
 
@@ -393,7 +396,7 @@ local function Key(bag, slot) return bag * 1000 + slot end
 
 -- l'emplacement contient-il exactement ce que le plan attend (id nil = vide), et est-il libre ?
 local function Holds(bag, slot, id, count)
-    local info = C_Container.GetContainerItemInfo(bag, slot)
+    local info = BR:SlotInfo(bag, slot)
     if not info or not info.itemID then return id == nil end
     return info.itemID == id and (info.stackCount or 1) == count and not info.isLocked
 end
@@ -405,8 +408,11 @@ local function Step(_, elapsed)
     r.acc = r.acc + elapsed
     if InCombatLockdown and InCombatLockdown() then return Finish(L["Tri interrompu : combat. Ton rat se cache sous une botte."]) end
     if r.which == "bank" and BR.atBank == false then return Finish(L["Tri interrompu : la banque est fermée."]) end
-    if r.clock > MAX_TIME then return Finish(L["Tri arrêté : trop long (20 s). Relance-le si besoin."]) end
-    if r.acc < (r.wait or STEP) then return end
+    local slow = r.which == "guild" and GUILD or nil
+    if slow and not BR.atGuild then return Finish(L["Tri interrompu : la banque de guilde est fermée."]) end
+    if r.clock > (slow and slow.time or MAX_TIME) then return Finish(L["Tri arrêté : trop long. Relance-le si besoin."]) end
+    if r.acc < (r.wait or (slow and slow.step) or STEP) then return end
+    local patience = slow and slow.patience or PATIENCE
     local waited = r.acc
     r.acc, r.wait = 0, nil
 
@@ -415,7 +421,8 @@ local function Step(_, elapsed)
     -- tout est lancé : on attend que le serveur ait rendu les emplacements, puis on vérifie avec un nouveau plan
     if r.queue and #r.queue == 0 then
         r.idle = r.idle + waited
-        if r.idle < PATIENCE then
+        if slow and r.idle < slow.settle then return end
+        if r.idle < patience then
             for _, m in ipairs(r.flight) do
                 if SlotBusy(m.fromBag, m.fromSlot) or SlotBusy(m.toBag, m.toSlot) then return end
             end
@@ -445,18 +452,24 @@ local function Step(_, elapsed)
     end
 
     -- lance tous les mouvements prêts ; un mouvement qui attend bloque ceux d'après qui touchent ses emplacements
+    local last = slow and r.flight[#r.flight]
+    if last and r.idle < patience and (SlotBusy(last.fromBag, last.fromSlot) or SlotBusy(last.toBag, last.toSlot)) then
+        r.idle = r.idle + waited                        -- guilde : le précédent n'est pas encore confirmé
+        return
+    end
+    local batch = slow and slow.batch or BATCH
     local rest, blocked, sent = {}, {}, 0
     for _, m in ipairs(r.queue) do
         local a, b = Key(m.fromBag, m.fromSlot), Key(m.toBag, m.toSlot)
-        if sent < BATCH and not blocked[a] and not blocked[b]
+        if sent < batch and not blocked[a] and not blocked[b]
             and Holds(m.fromBag, m.fromSlot, m.id, m.count) and Holds(m.toBag, m.toSlot, m.toID, m.toCount) then
             if r.total >= r.cap then return Finish(L["Tri arrêté : trop de déplacements, par sécurité."]) end
-            C_Container.PickupContainerItem(m.fromBag, m.fromSlot)
-            C_Container.PickupContainerItem(m.toBag, m.toSlot)
+            BR:PickupSlot(m.fromBag, m.fromSlot)
+            BR:PickupSlot(m.toBag, m.toSlot)
             if run ~= r then return end                 -- arrêté par un événement pendant le mouvement
             r.total = r.total + 1
             sent = sent + 1
-            if CursorBusy() then                        -- le jeu a refusé : on repose et on arrête net
+            if not slow and CursorBusy() then           -- le jeu a refusé : on repose et on arrête net
                 return Finish(L["Tri arrêté : le jeu a refusé un déplacement."])
             end
             r.flight[#r.flight + 1] = m
@@ -470,17 +483,27 @@ local function Step(_, elapsed)
         r.idle = 0
     else
         r.idle = r.idle + waited
-        if r.idle >= PATIENCE then r.queue = nil end    -- le sac a changé entre-temps : nouveau plan
+        if r.idle >= patience then r.queue = nil end    -- le sac a changé entre-temps : nouveau plan
     end
 end
 
--- tri Bag Rat (respecte les verrous) ; which = "inventory" | "bank"
+-- tri Bag Rat (respecte les verrous) ; which = "inventory" | "bank" | "guild"
 function Sort:Start(which)
     which = which or "inventory"
     if run then return Say(L["Ton rat trie déjà, patience."]) end
     if InCombatLockdown and InCombatLockdown() then return Say(L["Pas de tri en combat."]) end
     if CursorBusy() then return Say(L["Lâche d'abord l'objet que tu tiens."]) end
     if which == "bank" and not BR.atBank then return Say(L["Ouvre la banque pour la trier."]) end
+    if which == "guild" then
+        if not BR.atGuild then return Say(L["Ouvre la banque de guilde pour la trier."]) end
+        if not BR.Guild:CanSort() then return Say(L["Tu n'as pas le droit de ranger cet onglet (dépôt et retrait)."]) end
+        -- toute la guilde verra le résultat : un deuxième clic confirme, une fois par onglet et par visite
+        local tab = BR.Guild:Current()
+        if Sort.guildOK ~= tab then
+            Sort.guildOK = tab
+            return Say(L["Ce tri change l'onglet pour toute la guilde, et le journal peut le montrer. Reclique pour confirmer."])
+        end
+    end
     if not (C_Container and C_Container.PickupContainerItem) or not runner then return end
     run = { which = which, bags = BagsFor(which), clock = 0, acc = STEP, total = 0, idle = 0, flight = {}, stall = 0, waitInfo = 0 }
     runner:SetScript("OnUpdate", Step)
@@ -520,7 +543,7 @@ end
 function Sort:Run(which)
     which = which or "inventory"
     local zones = BR.Sale and BR.Sale:Mode() == "color"      -- le tri du jeu ne sait pas regrouper ce qui est à vendre
-    if Settings().sortMode == "server" and not zones then
+    if Settings().sortMode == "server" and not zones and which ~= "guild" then
         local locked = BR.Locks and BR.Locks:AnyIn(BagsFor(which))
         if not locked and not Settings().reverseSort then return Sort:Server(which) end
         if locked then Say(L["Des verrous sont posés : tri Bag Rat pour les respecter."]) end
@@ -567,5 +590,11 @@ if BR.On then
         })
     end)
     BR:On("COMBAT", function(_, on) if on and run then Finish(L["Tri interrompu : combat. Ton rat se cache sous une botte."]) end end)
+    local function LeftTab(msg)
+        Sort.guildOK = nil
+        if run and run.which == "guild" then Finish(msg) end
+    end
+    BR:On("GUILD_TAB", function() LeftTab(L["Tri interrompu : tu as changé d'onglet."]) end)
+    BR:On("GUILD_CLOSED", function() LeftTab(L["Tri interrompu : la banque de guilde est fermée."]) end)
     BR:On("BANK_CLOSED", function() if run and run.which == "bank" then Finish(L["Tri interrompu : la banque est fermée."]) end end)
 end

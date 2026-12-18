@@ -97,6 +97,7 @@ local ns = {}
 LoadAddonFile("Locale.lua", ns)
 LoadAddonFile("Locales/enUS_Core.lua", ns)
 LoadAddonFile("Core.lua", ns)
+LoadAddonFile("Guild.lua", ns)
 LoadAddonFile("Data.lua", ns)
 local BR, D = ns.BR, ns.BR.Data
 local core = BR.eventFrame

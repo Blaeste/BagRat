@@ -50,6 +50,12 @@ local KEY_OF = { ah = "sale_ah", vendor = "sale_vendor", de = "sale_de" }
 
 local function Settings() return BR.db and BR.db.settings or {} end
 
+-- avec Hammer & Dust et les couleurs, un gris est « à vendre au marchand » comme les autres : même pièce, même fond,
+-- et pas d'icône ternie qui le ferait paraître différent
+function Sale:JunkLikeVendor(rec, locked)
+    return HD() ~= nil and self:Mode() == "color" and self:Verdict(rec, locked) == "vendor"
+end
+
 -- section d'un objet, ou nil (objet verrouillé ou à garder : il reste à sa place)
 function Sale:SectionOf(rec, locked)
     local v = self:Verdict(rec, locked)
