@@ -58,7 +58,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 ## Known limits
 
 - Version 0.3.0 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
-- The guild bank is brand new and has not been tested much in game yet: please report any issue.
+- The guild bank is brand new and has not been tested in a live guild yet: please report any issue.
 - Dragging an item onto the merchant window sells it without a question, only right-click is covered.
 - If Bagnon or another bag addon is enabled, Bag Rat leaves it your bags, bank and guild bank. Open Bag Rat with `/br`, or disable the other addon.
 - Account bank and buying bank tabs are not handled yet: use the game's bank for those.
