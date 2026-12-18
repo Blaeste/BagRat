@@ -230,9 +230,9 @@ BR.Locks:Toggle(1, 1); check(mark(1, 1) == nil, "objet verrouillé : pas d'icôn
 -- 0.2.1 : sections « à vendre » dans les deux vues
 for _, view in ipairs({ "single", "categories" }) do
     BR.UI:SetView(view)
-    BagRatDB.settings.saleSections = false; BR.UI:Refresh("inventory", true)
+    BagRatDB.settings.saleMode = "off"; BR.UI:Refresh("inventory", true)
     check(not section(BR, "sale_ah"), view .. " : option coupée, pas de section")
-    BagRatDB.settings.saleSections = true; BagRatDB.settings.saleIcons = false; BR.UI:Refresh("inventory", true)
+    BagRatDB.settings.saleMode = "sections"; BagRatDB.settings.saleIcons = false; BR.UI:Refresh("inventory", true)
     check(where(BR, 2589) == "sale_ah" and where(BR, 2140) == "sale_de", view .. " : HV et désenchanter")
     check(where(BR, 6070) == "sale_vendor" and where(BR, 3300) == "sale_vendor", view .. " : marchand, gris compris")
     check(mark(0, 5) == nil, "icônes coupées : les sections marchent quand même")
@@ -247,8 +247,43 @@ end
 BR.UI:SetView("categories")
 BR.Drop:Put(win(BR), 4540, "sale_ah")
 check(where(BR, 4540) == "sale_ah", "rangé à la main dans une section de vente")
-BagRatDB.settings.saleSections = false; BR.UI:Refresh("inventory", true)
+BagRatDB.settings.saleMode = "off"; BR.UI:Refresh("inventory", true)
 check(where(BR, 4540) == "consumable", "option coupée : retour à sa catégorie")
+-- 0.2.3 : zone colorée dans le grand sac, regroupée par le tri
+BagRatDB.settings.saleMode = "color"; BagRatDB.settings.sortMode = "server"
+BR.UI:SetView("single"); BR.UI:Refresh("inventory", true); S.serverSorts = 0
+check(not section(BR, "sale_ah") and BagRatBag0Item5.brZone:IsShown() and BagRatBag0Item5.brColor == BR.Sale.COLOR.ah, "couleur HV, sans section")
+check(not BagRatBag0Item1.brZone:IsShown(), "objet à garder : pas de couleur")
+BR.Locks:Toggle(0, 3)                                     -- le pain ne doit pas bouger
+BR.Sort:Run("inventory"); S:Advance(4)
+check(not BR.Sort:IsRunning() and S.serverSorts == 0, "tri Bag Rat, pas celui du jeu")
+local groups, lastRank, sawFree, RANK = {}, 0, false, { [2589] = 1, [2140] = 2, [6070] = 3, [3300] = 3, [4865] = 3 }
+for b = 0, 4 do
+    for s = 1, S.bags[b].size do
+        local x = S:Get(b, s)
+        if not (b == 0 and s == 3) then
+            if not x then sawFree = true
+            else
+                local r = RANK[x.id] or 0
+                check(r >= lastRank, "ordre : gardés, HV, désenchanter, marchand (" .. b .. ":" .. s .. ")")
+                if r > 0 then check(sawFree, "des places libres séparent les deux zones") end
+                lastRank = r
+            end
+        end
+    end
+end
+check(lastRank == 3 and S:Get(4, 16), "la zone à vendre finit au bout du sac")
+check(S:Get(0, 3).id == 4540, "objet verrouillé resté en place")
+S.pickups = 0; BR.Sort:Start("inventory"); S:Advance(2)
+check(S.pickups == 0, "déjà trié : rien ne bouge")
+BR.Locks:Toggle(0, 3)
+BagRatDB.settings.saleMode = "off"; BagRatDB.settings.sortMode = "addon"
+do                                                        -- réglage 0.2.1 repris
+    local old = BagRatDB; old.settings.saleSections = true
+    BR = fresh(nil, old); BR.UI:Show("inventory"); S:Advance(0.2)
+    check(BagRatDB.settings.saleMode == "color" and BagRatDB.settings.saleSections == nil, "ancienne case reprise")
+    BagRatDB.settings.saleMode = "off"; BR.UI:SetView("categories")
+end
 never[6070] = true; subs.EXCLUDE_CHANGED(); S:Advance(0.5)
 check(mark(1, 1) == nil, "« jamais vendre » dans Hammer & Dust : pas d'icône")
 enchanter = false; subs.DB_UPDATED(); S:Advance(0.5)

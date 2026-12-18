@@ -68,7 +68,7 @@ function Sort:Plan(snapshot, opts)
         if s.itemID then
             cur[i] = {
                 itemID = s.itemID, count = max(1, s.count or 1), maxStack = max(1, s.maxStack or 1),
-                itemFamily = s.itemFamily or 0, key = s.key or "",
+                itemFamily = s.itemFamily or 0, key = s.key or "", tail = s.tail,
             }
         else
             cur[i] = false
@@ -136,16 +136,22 @@ function Sort:Plan(snapshot, opts)
             end
         end
     end
+    -- objets « à vendre » (tail) : tout au bout, les places libres les séparent du reste
     local order, g = {}, 1
+    local keep, sell = 0, 0
+    for k, it in ipairs(items) do
+        if not used[k] then if it.tail then sell = sell + 1 else keep = keep + 1 end end
+    end
+    local tailAt = max(keep + 1, #normal - sell + 1)
     for _, t in ipairs(special) do if target[t] then order[#order + 1] = t end end
     local stuck = 0
     for k, it in ipairs(items) do
         if not used[k] then
-            local t = normal[g]
+            local t = normal[it.tail and tailAt or g]
             if t then
                 target[t] = it
                 order[#order + 1] = t
-                g = g + 1
+                if it.tail then tailAt = tailAt + 1 else g = g + 1 end
             else
                 stuck = stuck + 1                       -- ne devrait pas arriver (objet hors-la-loi dans un sac spécial)
             end
@@ -274,6 +280,7 @@ end
 function Sort:Snapshot(bags)
     local snap, pending = {}, 0
     local Locks = BR.Locks
+    local sale = BR.Sale and BR.Sale:Mode() == "color" and BR.Data and BR.Data.ReadItem and BR.Sale or nil
     -- sac de composants moderne (emplacement 5) : il n'accepte que certains composants et le jeu ne donne pas de
     -- famille fiable pour le savoir. Le tri Bag Rat n'y touche donc pas (ni sortie, ni entrée) : aucun refus possible.
     local reagentBag = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
@@ -302,6 +309,13 @@ function Sort:Snapshot(bags)
                 e.maxStack = maxStack or info.stackCount or 1
                 e.itemFamily = ItemFamily(id, classID)
                 e.key = Sort.MakeKey(classID, subClassID, quality or info.quality, ilvl, name)
+            end
+            if e.itemID and sale then                     -- zone colorée : regrouper par destination
+                local v = sale:Verdict(BR.Data:ReadItem(bag, slot), Locks and Locks:IsLocked(bag, slot, e.itemID))
+                if v then
+                    e.tail = true
+                    e.key = "sale" .. sale.RANK[v] .. "|" .. e.key
+                end
             end
             e.locked = frozen or (Locks and Locks:IsLocked(bag, slot, e.itemID)) or false
             snap[#snap + 1] = e
@@ -505,7 +519,8 @@ end
 -- sacs (il les ignorerait) et pas de sens inverse.
 function Sort:Run(which)
     which = which or "inventory"
-    if Settings().sortMode == "server" then
+    local zones = BR.Sale and BR.Sale:Mode() == "color"      -- le tri du jeu ne sait pas regrouper ce qui est à vendre
+    if Settings().sortMode == "server" and not zones then
         local locked = BR.Locks and BR.Locks:AnyIn(BagsFor(which))
         if not locked and not Settings().reverseSort then return Sort:Server(which) end
         if locked then Say(L["Des verrous sont posés : tri Bag Rat pour les respecter."]) end

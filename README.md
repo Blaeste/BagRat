@@ -6,7 +6,7 @@
 
 <p align="center"><b>All-in-one Bags, Bank &amp; Sort</b></p>
 
-<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.2.2</p>
+<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.2.3</p>
 
 ---
 
@@ -24,7 +24,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 - **Search**: by name (accents and case don't matter), quality (`q:epic`, `q:épique`), item level (`ilvl>=60`), type (`t:armor`), slot (`s:head`), and `new`, `quest`, `junk`, `bound`, `locked`. Combine words, use `|` for OR and `!` for NOT.
 - **Put items where you want**: in the category view, drag an item onto another item or a category header. Your choice is remembered for each character.
 - **Drawers**: hide quest items or keys in a header you click to open, even in the one-bag view (options).
-- **To-sell sections** (option): what is worth selling at the auction house, to a vendor or disenchanting, each in its own group, in both views. Greys always count as vendor; the rest needs Hammer & Dust.
+- **Items to sell** (option): blue for the auction house, gold for a vendor, purple for disenchanting. The sort groups them at the end of the bag, apart from what you keep. Or show them as separate sections. Greys always count as vendor; the rest needs Hammer & Dust.
 - **Tracking bar**: your watched currencies at the bottom of the bags, plus any item you middle-click (portal runes, reagents, ammo), with its total count. Red when you run out.
 - **Keep or toss**: quest items tell you if a quest still needs them (best with Questie installed). Advice only, nothing is ever deleted.
 - **Sell icons**: a coin on greys. If you use Hammer & Dust, also a coin, a disenchant icon or an auction gavel on what is worth it. Without it, Bag Rat works just the same.
@@ -61,7 +61,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 
 ## Known limits
 
-- Version 0.2.2 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
+- Version 0.2.3 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
 - Account bank and buying bank tabs are not handled yet: use the game's bank for those.
 
 ## Privacy

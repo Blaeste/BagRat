@@ -118,6 +118,15 @@ local function Create(bag, slot, parent)
     sale:SetPoint("TOPLEFT", 2, -2)
     sale:Hide()
     b.brSale = sale
+    -- zone colorée « à vendre » : un fond qui déborde dans l'espace entre les cases, et un voile léger sur l'icône
+    local zone = b:CreateTexture(nil, "BACKGROUND", nil, -8)
+    zone:SetPoint("TOPLEFT", -1.5, 1.5)
+    zone:SetPoint("BOTTOMRIGHT", 1.5, -1.5)
+    zone:Hide()
+    local veil = b:CreateTexture(nil, "OVERLAY", nil, 2)
+    veil:SetAllPoints()
+    veil:Hide()
+    b.brZone, b.brVeil = zone, veil
     -- objet de quête : à garder / plus utile / on ne sait pas (Need.lua)
     local need = b:CreateTexture(nil, "OVERLAY", nil, 3)
     need:SetSize(14, 14)
@@ -246,6 +255,16 @@ function IB:UpdateLock(b, rec)
     rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
     local locked = BR.Locks and BR.Locks.IsLocked and BR.Locks:IsLocked(b.brBag, b.brSlot, rec and rec.itemID) or false
     b.brLock:SetShown(locked and true or false)
+    local color = BR.Sale and BR.Sale:Mode() == "color" and BR.Sale.COLOR[BR.Sale:Verdict(rec, locked) or ""] or nil
+    if color ~= b.brColor then
+        b.brColor = color
+        if color then
+            b.brZone:SetColorTexture(color[1], color[2], color[3], 0.9)
+            b.brVeil:SetColorTexture(color[1], color[2], color[3], 0.2)
+        end
+        b.brZone:SetShown(color ~= nil)
+        b.brVeil:SetShown(color ~= nil)
+    end
     local mark = BR.Sale and BR.Sale:Mark(rec, locked)
     if mark ~= b.brMark then
         b.brMark = mark

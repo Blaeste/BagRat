@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Items to sell can now be colored inside the main bag (blue: auction house, purple: disenchant, gold: vendor), and the sort groups them at the end of the bag. Separate sections are still available in the options.
+
 ## 0.2.2
 
 - Fixed padlocks left on empty slots: when a locked item is used, sold or equipped, its padlock goes away. Empty slots can no longer be locked.

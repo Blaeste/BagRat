@@ -268,9 +268,10 @@ Stockage : `BR.char.lockedSlots["bag:slot"]`, `BR.char.lockedItems[itemID]`. Apr
 
 ## Ajouts 0.2.1
 
-- **Sections de vente** : réglage `saleSections`, `Sale:SectionOf(rec, locked)`, clés `sale_ah / sale_vendor / sale_de` (jamais épinglées).
+- **Sections de vente** : réglage `saleMode` (`off | color | sections`), `Sale:SectionOf(rec, locked)`, clés `sale_ah / sale_vendor / sale_de` (jamais épinglées).
 - **Initiateurs de quête** : `rec.startsQuest` (questID non actif, ou ligne `ITEM_STARTS_QUEST` de l'infobulle).
 - **Garder ou jeter** : `Need:Verdict(rec)` ; index objet -> quêtes lu dans Questie par tranches de 2 ms (`QuestieLoader`, sous `pcall`). Avis seulement.
 - **Bruit du tri** : `Noise.lua`, messages `SORT_START / SORT_DONE` ; `Sound_EnableSFX` coupé puis remis (`BagRatDB.sfxOff` = à remettre).
   Le son vient de `tools/sound/make_rat.py` (synthétique).
 - **Suivi** : `Track.lua`, `BR.char.tracked` ; molette par `OnMouseUp`, jamais `RegisterForClicks` (le gabarit utiliserait l'objet).
+- **Zone colorée** (0.2.3, `saleMode="color"`) : `Sort:Snapshot` marque `tail`, `Sort:Plan` remplit ces objets depuis la fin du sac.

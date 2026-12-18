@@ -6,7 +6,7 @@ local L = ns.L
 local BR = {}
 ns.BR = BR
 
-BR.VERSION = "0.2.2"
+BR.VERSION = "0.2.3"
 BR.IsForever = (WOW_PROJECT_ID == 18)
 BR.atBank = false
 BR.atMerchant = false
@@ -179,7 +179,7 @@ BR.DEFAULTS = {
         columns = 10, iconSize = 37, scale = 1,
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,
-        questDrawer = false, keyDrawer = false, saleIcons = true, saleSections = false, questVerdict = true, ratSound = true, showTracking = true,
+        questDrawer = false, keyDrawer = false, saleIcons = true, saleMode = "off", questVerdict = true, ratSound = true, showTracking = true,
         showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
         collapsed = {},
         pos = {},
@@ -248,6 +248,10 @@ function BR:InitDB()
     if type(BagRatDB) ~= "table" then BagRatDB = {} end
     fill(BagRatDB, self.DEFAULTS)
     self.db = BagRatDB
+    if self.db.settings.saleSections ~= nil then                  -- 0.2.1 : case à cocher, remplacée par saleMode
+        if self.db.settings.saleSections then self.db.settings.saleMode = "color" end
+        self.db.settings.saleSections = nil
+    end
     if self.db.settings.sortMode == "auto" then self.db.settings.sortMode = "addon" end   -- 0.1.0 : « auto » n'existe plus
     if ns.SetLanguage then ns.SetLanguage(self.db.settings.lang) end
     self:LoadChar()

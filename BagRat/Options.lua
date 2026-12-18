@@ -24,6 +24,7 @@ local DISPLAY = {
     { "Colonnes", "columns", { { 8, "8" }, { 10, "10" }, { 12, "12" }, { 14, "14" }, { 16, "16" } }, 43 },
     { "Taille des icônes", "iconSize", { { 30, "30" }, { 33, "33" }, { 37, "37" }, { 40, "40" }, { 44, "44" } }, 43 },
     { "Échelle", "scale", { { 0.8, "80 %" }, { 0.9, "90 %" }, { 1, "100 %" }, { 1.1, "110 %" }, { 1.25, "125 %" } }, 50 },
+    { "Objets à vendre (HV, marchand, désench.)", "saleMode", { { "off", "Mélangés" }, { "color", "Couleurs" }, { "sections", "Sections" } }, 88 },
 }
 local SORTING = {
     { "Mode de tri", "sortMode", { { "addon", "Bag Rat" }, { "server", "Serveur" } }, 110 },
@@ -35,7 +36,6 @@ local DISPLAY_CHECKS = {
     { "Cacher les objets de quête dans un tiroir", "questDrawer" },
     { "Cacher les clés dans un tiroir", "keyDrawer" },
     { "Icônes : vendre, désenchanter, enchères", "saleIcons" },
-    { "Séparer ce qui est à vendre (HV, marchand, désench.)", "saleSections" },
     { "Objets de quête : à garder ou plus utiles", "questVerdict" },
     { "Suivi en bas du sac (monnaies, clic molette)", "showTracking" },
 }

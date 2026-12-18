@@ -36,7 +36,11 @@ local function Ask(hd, rec)
     return false
 end
 
--- sections « à vendre » (réglage saleSections), dans les deux vues
+-- réglage saleMode : "off" | "color" (zone colorée, regroupée par le tri) | "sections" (groupes à part, deux vues)
+function Sale:Mode() return BR.db and BR.db.settings.saleMode or "off" end
+Sale.COLOR = { ah = { 0.25, 0.6, 1 }, de = { 0.75, 0.35, 1 }, vendor = { 1, 0.75, 0.15 } }
+Sale.RANK = { ah = 1, de = 2, vendor = 3 }          -- ordre dans la zone à vendre
+
 Sale.SECTIONS = {
     { key = "sale_ah", label = "À vendre à l'HV", mark = "ah" },
     { key = "sale_vendor", label = "À vendre au marchand", mark = "vendor" },
@@ -89,7 +93,7 @@ local function Changed()
         queued = false
         local IB = BR.ItemButtons
         if IB then IB:ForVisible(function(b) IB:UpdateLock(b) end) end
-        if Settings().saleSections then
+        if Sale:Mode() == "sections" then
             for _, w in pairs(BR.UI and BR.UI.windows or {}) do BR.Layout:Run(w) end
         end
     end)

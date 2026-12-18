@@ -324,6 +324,12 @@ local function fillRec(rec, bag, slot, family)
     return true
 end
 
+-- lecture directe d'un emplacement, sans passer par la mémoire (le tri a besoin de l'état exact) ; nil = vide
+function Data:ReadItem(bag, slot)
+    local rec = {}
+    return fillRec(rec, bag, slot, 0) and rec or nil
+end
+
 function Data:ScanBag(bag)
     local info = bags[bag]
     if not info then info = emptyBag(bag); bags[bag] = info end
