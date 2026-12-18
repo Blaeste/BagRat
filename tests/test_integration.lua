@@ -161,11 +161,15 @@ S:AssertNoErrors("marchand")
 ------------------------------------------------------------------------------------------------
 -- 7. dépôt des composants à la banque
 ------------------------------------------------------------------------------------------------
+local lockedSave = BR.Locks:IsLocked(0, 10, 5371)
+BR.Locks:Toggle(0, 10, false)                         -- aucun cadenas : le dépôt du jeu est permis
+check(BR.Locks:Count() == 0, "plus aucun verrou")
 S:OpenBank()
 S.autoDeposits = 0
 BR.Actions:DepositReagents()
 S:Advance(1)
 check(S.autoDeposits == 1, "dépôt via C_Bank.AutoDepositItemsIntoBank")
+BR.Locks:Toggle(0, 10, false)                         -- remet le verrou pour le test de rechargement
 S:CloseBank()
 
 ------------------------------------------------------------------------------------------------
@@ -184,3 +188,72 @@ S:Slash("/bagrat stats"); S:Advance(0.1)
 S:AssertNoErrors("commandes")
 check(type(BagRat_OnCompartmentClick) == "function", "compartiment d'addons")
 check(BagRatMinimapButton, "bouton minimap nommé pour MiniDock")
+
+------------------------------------------------------------------------------------------------
+-- 9. corrections après relecture
+------------------------------------------------------------------------------------------------
+-- 9a. un carquois de rechange rangé dans le sac n'est jamais proposé au carquois équipé
+ns, BR = fresh({ quiver = true })
+S:Put(0, 12, 2101, 1); S:Put(0, 13, 2512, 200)
+S:Fire("BAG_UPDATE", 0); S:Fire("BAG_UPDATE_DELAYED"); S:Advance(0.2)
+BR.Locks:Toggle(0, 1, false)                 -- un verrou : tri Bag Rat (pas serveur)
+S.badMoves = 0
+S:Slash("/bagrat sort"); S:Advance(25)
+check(S.badMoves == 0, "carquois rangé : aucun mouvement refusé (" .. S.badMoves .. ")")
+check(S.cursor == nil, "curseur vide")
+
+-- 9b. le sac de composants (emplacement 5) n'est pas touché par le tri Bag Rat
+local before5 = S:Snapshot({ 5 })
+S:Put(5, 3, 118, 1); S:Fire("BAG_UPDATE", 5); S:Fire("BAG_UPDATE_DELAYED"); S:Advance(0.2)
+before5 = S:Snapshot({ 5 })
+S:Slash("/bagrat sort"); S:Advance(25)
+check(S:Snapshot({ 5 }) == before5, "sac de composants inchangé par le tri")
+
+-- 9c. objet inconnu du serveur : pas de relecture sans fin
+ns, BR = fresh()
+local n = 0
+BR:On("BAGS_CHANGED", function() n = n + 1 end)
+S.itemsUnknown[2140] = true
+S:Fire("BAG_UPDATE", 0); S:Fire("BAG_UPDATE_DELAYED")
+S:Advance(5)
+check(n <= 5, "objet inconnu : " .. n .. " rafraîchissements en 5 s (attendu : quelques-uns)")
+S.itemsUnknown[2140] = nil
+S:AssertNoErrors("objet inconnu")
+
+-- 9d. le petit mot du rat sort à la première ouverture
+S.chat = {}
+ToggleAllBags(); S:Advance(0.2)
+local said = false
+for _, m in ipairs(S.chat) do if m:find("gris") then said = true end end
+check(said, "message « Ton rat a trouvé N objets gris »")
+
+-- 9e. /bagrat reset remet l'échelle tout de suite
+BagRatDB.settings.scale = 1.4
+BR.UI:Refresh("inventory", true)
+check(BagRatInventoryFrame:GetScale() == 1.4, "échelle appliquée sans réouverture")
+S:Slash("/bagrat reset"); S:Advance(0.1)
+check(BagRatInventoryFrame:GetScale() == 1, "reset : échelle 1 tout de suite")
+
+-- 9f. dépôt : avec un cadenas, pas de dépôt automatique du jeu
+BR.Locks:Toggle(0, 1, false)
+S:OpenBank(); S.autoDeposits = 0
+BR.Actions:DepositReagents(); S:Advance(3)
+check(S.autoDeposits == 0, "un cadenas existe : dépôt un par un, pas AutoDeposit")
+S:CloseBank()
+S:AssertNoErrors("corrections")
+
+-- 9g. Bagnon chargé : Bag Rat ne prend ni les sacs ni la banque, et le dit une fois
+S.loadedAddons = { Bagnon = true }
+ns, BR = fresh()
+local told = false
+for _, m in ipairs(S.chat) do if m:find("Bagnon") then told = true end end
+check(told, "message : Bagnon est actif")
+ToggleAllBags(); S:Advance(0.2)
+check(not BR.UI:IsShown("inventory"), "avec Bagnon, la touche B n'ouvre pas Bag Rat")
+S:OpenBank()
+check(not BR.UI:IsShown("bank") and BankFrame:GetParent() == UIParent, "avec Bagnon, la banque n'est pas prise")
+S:CloseBank()
+S:Slash("/bagrat"); S:Advance(0.1)
+check(BR.UI:IsShown("inventory"), "/bagrat ouvre quand même Bag Rat")
+S.loadedAddons = nil
+S:AssertNoErrors("Bagnon")

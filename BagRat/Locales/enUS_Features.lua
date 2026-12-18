@@ -98,3 +98,4 @@ EN["Positions et échelle remises à zéro. (Pour les verrous : /bagrat reset ve
 EN["Clic gauche : sacs"] = "Left-click: bags"
 EN["Clic droit : options"] = "Right-click: options"
 EN["Glisser : déplacer le bouton"] = "Drag: move the button"
+EN["  max : %.1f ms, dernière : %.1f ms, %d mises en page, %d lentes"] = "  max: %.1f ms, last: %.1f ms, %d layouts, %d slow"

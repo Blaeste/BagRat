@@ -505,7 +505,12 @@ end
 function UI:Refresh(which, full)
     for k, w in pairs(self.windows) do
         if not which or which == k then
-            if full then w.fullFill = true end
+            if full then
+                w.fullFill = true
+                -- échelle et position (après /bagrat reset ou un réglage) : appliquées tout de suite, pas à la réouverture
+                w.frame:SetScale(Settings().scale or 1)
+                Place(w)
+            end
             BR.Layout:Run(w, nil, full)
             w:RefreshHeader()
         end

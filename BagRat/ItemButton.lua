@@ -300,7 +300,13 @@ end
 function IB:UpdateOne(bag, slot)
     local list = self.buttons[bag]
     local b = list and list[slot]
-    if b and b:IsVisible() then self:Update(b) end
+    if b and b:IsVisible() then
+        -- verrou « objet au curseur » : lu en direct (la donnée scannée peut avoir un lot de retard)
+        local rec = BR.Data and BR.Data.GetItem and BR.Data:GetItem(bag, slot)
+        local info = rec and C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
+        if info then rec.locked = info.isLocked and true or false end
+        self:Update(b)
+    end
 end
 
 -- appelle fn(b) pour chaque bouton visible

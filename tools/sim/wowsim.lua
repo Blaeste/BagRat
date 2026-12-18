@@ -394,7 +394,7 @@ S.items = {
     [745]   = { "Lettre scellée", 1, 1, 12, 0, "", 1, 0, 0, "Quête", "Quête", 133471 },
     [2901]  = { "Pioche de mineur", 1, 10, 7, 11, "", 1, 16, 0, "Artisanat", "Outil", 134708 },
     [4500]  = { "Sac de voyageur", 2, 35, 1, 0, "INVTYPE_BAG", 1, 2500, 0, "Conteneur", "Sac", 133639 },
-    [2101]  = { "Carquois léger", 1, 10, 11, 2, "INVTYPE_BAG", 1, 1, 0, "Carquois", "Carquois", 134407 },
+    [2101]  = { "Carquois léger", 1, 10, 11, 2, "INVTYPE_BAG", 1, 1, 1, "Carquois", "Carquois", 134407 },
     [22243] = { "Sac de mine", 2, 30, 1, 0, "INVTYPE_BAG", 1, 1, 0, "Conteneur", "Sac de mineur", 133643 },
     [9999]  = { "Objet sans valeur grise", 0, 1, 15, 0, "", 1, 0, 0, "Divers", "Camelote", 133854 },
 }
@@ -452,6 +452,8 @@ function S:Snapshot(bags)
     return table.concat(out, ",")
 end
 function S:CacheItem(id) self.itemsUncached[id] = nil; self:Fire("GET_ITEM_INFO_RECEIVED", id, true) end
+-- objet que le serveur ne connaît pas : chaque demande échoue (success = false)
+S.itemsUnknown = {}
 
 -- configuration par défaut : sacs Forever réalistes (mage niveau 60 de l'utilisateur, en plus varié)
 function S:Setup(opts)
@@ -602,7 +604,8 @@ G.C_Container = {
         local to = b.slots[slot]
         local it = S.items[from.id]
         local fam = it and it[9] or 0
-        if b.family ~= 0 and band(b.family, fam) == 0 then
+        local isBag = it and (it[4] == 1 or it[4] == 11)          -- un sac / carquois rangé n'entre jamais dans un sac spécial
+        if b.family ~= 0 and (band(b.family, fam) == 0 or isBag) then
             S.badMoves = (S.badMoves or 0) + 1   -- le jeu refuserait : objet incompatible avec un sac spécial
             S:Fire("ITEM_LOCK_CHANGED", fb, fs)
             return
@@ -679,7 +682,10 @@ G.C_Item = {
     end,
     GetItemInfo = function(x)
         local id = IdFrom(x); local it = S.items[id]
-        if not it or S.itemsUncached[id] then return nil end
+        if not it or S.itemsUncached[id] or S.itemsUnknown[id] then
+            if S.itemsUnknown[id] then S:After(0.02, function() S:Fire("GET_ITEM_INFO_RECEIVED", id, false) end) end
+            return nil
+        end
         return it[1], S:Link(id), it[2], it[3], it[13] or 1, it[10], it[11], it[7], it[6], it[12], it[8], it[4], it[5], 0
     end,
     GetItemFamily = function(x) local it = S.items[IdFrom(x)]; return it and it[9] or 0 end,
@@ -713,7 +719,7 @@ G.C_Bank = {
 G.C_PlayerInteractionManager = { IsInteractingWithNpcOfType = function(t) return (t == 8 and S.atBank) or (t == 5 and S.atMerchant) end }
 G.C_CVar = { GetCVar = function() return nil end, SetCVar = noop, GetCVarBool = function() return false end, SetCVarBitfield = noop }
 G.GetCVar, G.SetCVar, G.GetCVarBool = G.C_CVar.GetCVar, G.C_CVar.SetCVar, G.C_CVar.GetCVarBool
-G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.1.0" end end, IsAddOnLoaded = function() return false end }
+G.C_AddOns = { GetAddOnMetadata = function(_, k) if k == "Version" then return "0.1.0" end end, IsAddOnLoaded = function(n) return (S.loadedAddons or {})[n] or false end }
 G.GetAddOnMetadata = G.C_AddOns.GetAddOnMetadata
 G.C_Timer = {
     After = function(sec, fn) S:After(sec, fn) end,
@@ -785,6 +791,13 @@ end
 -- chargement de l'addon et scénarios
 ----------------------------------------------------------------------------------------------------------------------
 function S:LoadAddon(savedVars)
+    -- nouveau « /reload » : on efface les traces d'un chargement précédent dans le même état Lua
+    -- (crochets sur les fonctions et cadres du jeu, abonnements aux événements, minuteurs)
+    for _, n in ipairs({ "ToggleAllBags", "OpenAllBags", "CloseAllBags", "ToggleBackpack", "OpenBackpack", "CloseBackpack",
+        "ToggleBag", "OpenBag", "CloseBag", "ToggleBackpack_Combined" }) do G[n] = noop end
+    for _, f in ipairs({ G.BankFrame, G.ContainerFrameCombinedBags }) do f._scripts = {}; f._parent = G.UIParent end
+    for i = 1, 13 do local f = G["ContainerFrame" .. i]; f._scripts = {}; f._parent = G.UIParent end
+    self.events, self.timers, self.frames = {}, {}, {}
     G.BagRatDB = savedVars
     self.ns = {}
     local toc = assert(io.open(ROOT .. "/BagRat/BagRat.toc", "r"))

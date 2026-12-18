@@ -177,8 +177,10 @@ function Actions:DepositReagents()
     if InCombat() then return Say(L["Pas de dépôt en combat."]) end
     if not BR.atBank then return Say(L["Ouvre la banque pour déposer."]) end
     local queue, anyLocked = self:FindReagents()
-    -- le dépôt du jeu ignore nos cadenas : on ne l'utilise que si aucun composant n'est verrouillé
-    if not anyLocked and C_Bank and C_Bank.AutoDepositItemsIntoBank and Enum and Enum.BankType then
+    -- le dépôt du jeu ignore nos cadenas (et suit les filtres des onglets, donc pas seulement les composants) :
+    -- on ne l'utilise que si AUCUN cadenas n'existe ; sinon dépôt un par un, cadenas respectés
+    local noLocks = not anyLocked and not (BR.Locks and BR.Locks.Count and BR.Locks:Count() > 0)
+    if noLocks and C_Bank and C_Bank.AutoDepositItemsIntoBank and Enum and Enum.BankType then
         C_Bank.AutoDepositItemsIntoBank(Enum.BankType.Character)
         return true
     end
@@ -238,8 +240,10 @@ if BR.On then
                 onClick = function() Actions:DepositReagents() end,
             })
         end
-        if UI and UI.inventory and UI.inventory.HookScript then
-            UI.inventory:HookScript("OnShow", function() Actions:Greet() end)
+        -- la fenêtre des sacs : BR.UI:Window("inventory").frame (Frame.lua)
+        local win = UI and UI.Window and UI:Window("inventory")
+        if win and win.frame and win.frame.HookScript then
+            win.frame:HookScript("OnShow", function() Actions:Greet() end)
         end
     end)
     BR:On("MERCHANT_OPENED", RefreshHeaders)

@@ -204,7 +204,9 @@ local function BagFamily(bag)
 end
 
 local function ItemFamily(itemID, classID)
-    if classID == 1 then return 0 end                   -- un carquois RANGÉ renvoie la famille des flèches : piège
+    -- un sac, carquois ou giberne RANGÉ renvoie la famille de ce qu'il contient (flèches, balles) : piège.
+    -- Conteneurs = classID 1, carquois / gibernes = classID 11 sur ce client.
+    if classID == 1 or classID == 11 then return 0 end
     local f = (C_Item and C_Item.GetItemFamily) and C_Item.GetItemFamily(itemID) or (GetItemFamily and GetItemFamily(itemID))
     return f or 0
 end
@@ -213,8 +215,12 @@ end
 function Sort:Snapshot(bags)
     local snap, pending = {}, 0
     local Locks = BR.Locks
+    -- sac de composants moderne (emplacement 5) : il n'accepte que certains composants et le jeu ne donne pas de
+    -- famille fiable pour le savoir. Le tri Bag Rat n'y touche donc pas (ni sortie, ni entrée) : aucun refus possible.
+    local reagentBag = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
     for _, bag in ipairs(bags) do
         local family = BagFamily(bag)
+        local frozen = reagentBag ~= nil and bag == reagentBag
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             local e = { bag = bag, slot = slot, family = family }
@@ -238,7 +244,7 @@ function Sort:Snapshot(bags)
                 e.itemFamily = ItemFamily(id, classID)
                 e.key = Sort.MakeKey(classID, subClassID, quality or info.quality, ilvl, name)
             end
-            e.locked = Locks and Locks:IsLocked(bag, slot, e.itemID) or false
+            e.locked = frozen or (Locks and Locks:IsLocked(bag, slot, e.itemID)) or false
             snap[#snap + 1] = e
         end
     end

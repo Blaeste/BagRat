@@ -153,6 +153,7 @@ BR.DEFAULTS = {
         columns = 10, iconSize = 37, scale = 1,
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,
+        showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
         collapsed = {},
         pos = {},
     },
@@ -339,7 +340,8 @@ end
 local function questChanged() BR:MarkAllDirty(true) end
 ev.QUEST_ACCEPTED = questChanged
 ev.QUEST_REMOVED = questChanged
-ev.UNIT_QUEST_LOG_CHANGED = function(unit) if unit == "player" then questChanged() end end
+-- (pas UNIT_QUEST_LOG_CHANGED : il tombe à chaque progression de quête, donc à chaque monstre tué en quête ;
+--  relire tous les sacs à ce rythme, c'est justement le figement qu'on évite)
 
 ev.BANKFRAME_OPENED = function() BR:OpenBank() end
 ev.BANKFRAME_CLOSED = function() BR:CloseBank() end

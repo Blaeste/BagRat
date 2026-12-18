@@ -46,3 +46,4 @@ E["Mode cadenas : clique sur un objet pour le verrouiller. Maj+clic : l'objet pa
 E["Les objets verrouillés ne sont ni triés, ni vendus, ni déposés."] = "Locked items are never sorted, sold or deposited."
 E["Les verrous ne sont pas encore là : le rat garde la clé pour l'instant."] = "Locks aren't here yet: the rat is keeping the key for now."
 E["Verrous : %d"] = "Locks: %d"
+E["%s est actif : Bag Rat lui laisse les sacs et la banque. Pour utiliser Bag Rat, décoche %s dans la liste des addons. (/bagrat ouvre quand même Bag Rat.)"] = "%s is active: Bag Rat leaves the bags and the bank to it. To use Bag Rat, untick %s in the addon list. (/bagrat still opens Bag Rat.)"

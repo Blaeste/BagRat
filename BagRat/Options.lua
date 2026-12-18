@@ -241,16 +241,14 @@ end
 ---------------------------------------------------------------------------
 local function ShowStats()
     local st = BR.UI and BR.UI.stats
-    if not st or next(st) == nil then
-        return Say(L["Aucune mise en page lente mesurée (plus de 8 ms). Ton rat court vite."])
+    if not st or (st.slow or 0) == 0 then
+        Say(L["Aucune mise en page lente mesurée (plus de 8 ms). Ton rat court vite."])
+    else
+        Say(L["Mises en page les plus lentes :"])
     end
-    Say(L["Mises en page les plus lentes :"])
-    local keys = {}
-    for k in pairs(st) do keys[#keys + 1] = k end
-    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-    for _, k in ipairs(keys) do
-        local v = st[k]
-        Say(format("  %s : %s", tostring(k), type(v) == "number" and format("%.1f ms", v) or tostring(v)))
+    if st then
+        Say(format(L["  max : %.1f ms, dernière : %.1f ms, %d mises en page, %d lentes"],
+            st.max or 0, st.last or 0, st.count or 0, st.slow or 0))
     end
 end
 

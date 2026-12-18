@@ -98,7 +98,7 @@ local function TakeBank()
 end
 
 local function OnBankOpened()
-    if Settings().replaceBank == false then return end
+    if B.rival or Settings().replaceBank == false then return end
     TakeBank()
     if BankFrame and BankFrame:IsShown() and BankFrame:GetParent() ~= B.tiny then BankFrame:SetParent(B.tiny) end
     BR.UI:Show("bank")
@@ -106,8 +106,34 @@ local function OnBankOpened()
 end
 
 ---------------------------------------------------------------------------------------------------
+-- autres addons de sacs : deux remplaçants en même temps = deux fenêtres à chaque touche B et des cadres du jeu
+-- que les deux se disputent. Si l'un d'eux est chargé, Bag Rat ne prend NI les sacs NI la banque (rien n'est
+-- désactivé ni modifié chez l'autre) ; /bagrat ouvre quand même la fenêtre Bag Rat pour comparer.
+B.RIVALS = { "Bagnon", "Baganator", "ArkInventory", "BetterBags", "AdiBags", "Combuctor", "Inventorian",
+             "LiteBag", "OneBag3", "cargBags_Nivaya", "ElvUI" }
+
+function B.FindRival()
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if not loaded then return nil end
+    for _, name in ipairs(B.RIVALS) do
+        local ok, isLoaded = pcall(loaded, name)
+        if ok and isLoaded then
+            -- ElvUI ne remplace les sacs que si son module Sacs est actif : on ne le compte que dans ce cas
+            if name ~= "ElvUI" or (ElvUI and ElvUI[1] and ElvUI[1].private and ElvUI[1].private.bags
+                and ElvUI[1].private.bags.enable) then
+                return name
+            end
+        end
+    end
+end
+
 local function Init()
     local s = Settings()
+    B.rival = B.FindRival()
+    if B.rival then
+        BR.Print(string.format(L["%s est actif : Bag Rat lui laisse les sacs et la banque. Pour utiliser Bag Rat, décoche %s dans la liste des addons. (/bagrat ouvre quand même Bag Rat.)"], B.rival, B.rival))
+        return
+    end
     if s.replaceBags ~= false then
         HideBlizzardBags()
         HookBags()

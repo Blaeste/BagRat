@@ -143,8 +143,13 @@ function Data:ClearInfoCache() wipe(infoCache) end
 ---------------------------------------------------------------------------
 local pendingItems = {}   -- [itemID] = { [bag] = true }
 
+-- un objet que le serveur ne connaît pas renverrait sans fin « pas encore d'infos » : au plus MAX_TRIES relectures
+local MAX_TRIES = 3
+local tries = {}
+
 local function addPending(itemID, bag)
     if not itemID then return end
+    if (tries[itemID] or 0) >= MAX_TRIES then return end
     local set = pendingItems[itemID]
     if not set then set = {}; pendingItems[itemID] = set end
     set[bag] = true
@@ -152,10 +157,15 @@ end
 
 -- GET_ITEM_INFO_RECEIVED arrive souvent en rafale : on ne fait que salir les sacs concernés,
 -- Core diffuse un seul BAGS_CHANGED pour tout le lot.
-function Data:OnItemInfoReceived(itemID)
+function Data:OnItemInfoReceived(itemID, success)
     local set = itemID and pendingItems[itemID]
     if not set then return end
     pendingItems[itemID] = nil
+    if success == false then
+        tries[itemID] = MAX_TRIES                     -- échec définitif : on garde ce qu'on a, plus de relecture
+        return
+    end
+    tries[itemID] = (tries[itemID] or 0) + 1
     for bag in pairs(set) do BR:MarkDirty(bag) end
 end
 
@@ -386,8 +396,8 @@ end
 -- Événements propres à Data
 ---------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
-frame:SetScript("OnEvent", function(_, event, itemID)
-    if event == "GET_ITEM_INFO_RECEIVED" then Data:OnItemInfoReceived(itemID) end
+frame:SetScript("OnEvent", function(_, event, itemID, success)
+    if event == "GET_ITEM_INFO_RECEIVED" then Data:OnItemInfoReceived(itemID, success) end
 end)
 pcall(frame.RegisterEvent, frame, "GET_ITEM_INFO_RECEIVED")
 Data.eventFrame = frame
