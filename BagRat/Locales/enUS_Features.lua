@@ -1,0 +1,100 @@
+-- Bag Rat : traductions anglaises du codeur 3 (verrous, tri, actions, options, minimap). Clé = texte français.
+local _, ns = ...
+local EN = ns.L_EN
+if not EN then return end
+
+-- Verrous
+EN["Pas encore prêt : réessaie dans un instant."] = "Not ready yet: try again in a moment."
+EN["Maj+clic sur un objet pour le verrouiller partout ; ici il n'y a rien."] = "Shift-click an item to lock it everywhere; this slot is empty."
+EN["Tous les verrous sont retirés."] = "All locks removed."
+
+-- Tri
+EN["Tri"] = "Sorting"
+EN["Trier"] = "Sort"
+EN["Clic droit : options du tri"] = "Right-click: sort options"
+EN["Sens inverse (places libres en premier)"] = "Reverse (empty slots first)"
+EN["Forcer le tri Bag Rat"] = "Force Bag Rat sort"
+EN["Tri en sens inverse."] = "Sorting in reverse."
+EN["Tri dans le sens normal."] = "Sorting in normal order."
+EN["Tri arrêté."] = "Sort stopped."
+EN["Déjà rangé. Ton rat est fier de toi."] = "Already tidy. Your rat is proud of you."
+EN["Rangé ! %d déplacements."] = "Tidy! %d moves."
+EN["Tri interrompu : combat. Ton rat se cache sous une botte."] = "Sort interrupted: combat. Your rat hides under a boot."
+EN["Tri interrompu : la banque est fermée."] = "Sort interrupted: the bank closed."
+EN["Tri arrêté : trop long (20 s). Relance-le si besoin."] = "Sort stopped: took too long (20 s). Run it again if needed."
+EN["Tri arrêté : ça ne bouge plus (un objet récalcitrant ?)."] = "Sort stopped: nothing is moving any more (a stubborn item?)."
+EN["Tri arrêté : trop de déplacements, par sécurité."] = "Sort stopped: too many moves, for safety."
+EN["Tri arrêté : le curseur tient un objet."] = "Sort stopped: your cursor is holding an item."
+EN["Tri arrêté : le jeu a refusé un déplacement."] = "Sort stopped: the game refused a move."
+EN["Ton rat trie déjà, patience."] = "Your rat is already sorting, hang on."
+EN["Pas de tri en combat."] = "No sorting in combat."
+EN["Lâche d'abord l'objet que tu tiens."] = "Drop the item you are holding first."
+EN["Ouvre la banque pour la trier."] = "Open the bank to sort it."
+EN["Doucement : le serveur range encore."] = "Easy: the server is still tidying."
+EN["Des verrous sont posés : tri Bag Rat pour les respecter."] = "Some slots are locked: using Bag Rat sort to respect them."
+
+-- Actions
+EN["Vendre les gris"] = "Sell junk"
+EN["%d objet(s) gris non verrouillé(s)."] = "%d unlocked junk item(s)."
+EN["Ton rat a vendu %d objets gris pour %s."] = "Your rat sold %d junk items for %s."
+EN["Vente interrompue : combat."] = "Selling interrupted: combat."
+EN["Vente interrompue : le marchand est parti."] = "Selling interrupted: the merchant left."
+EN["Ton rat vend déjà, patience."] = "Your rat is already selling, hang on."
+EN["Pas de vente en combat."] = "No selling in combat."
+EN["Il faut un marchand pour vendre."] = "You need a merchant to sell."
+EN["Aucun objet gris à vendre. Ton rat est déçu."] = "No junk to sell. Your rat is disappointed."
+EN["%d objets gris : au-delà de %d, le marchand ne pourra plus te les racheter. Reclique pour confirmer."] =
+    "%d junk items: past %d, the merchant cannot sell them back to you. Click again to confirm."
+EN["Déposer les composants"] = "Deposit reagents"
+EN["Dépôt interrompu."] = "Deposit interrupted."
+EN["Ton rat a porté %d piles de composants à la banque."] = "Your rat carried %d reagent stacks to the bank."
+EN["Pas de dépôt en combat."] = "No depositing in combat."
+EN["Ouvre la banque pour déposer."] = "Open the bank to deposit."
+EN["Aucun composant à déposer."] = "No reagents to deposit."
+EN["Ton rat a trouvé 1 objet gris."] = "Your rat found 1 junk item."
+EN["Ton rat a trouvé %d objets gris."] = "Your rat found %d junk items."
+
+-- Options
+EN["Options"] = "Options"
+EN["Affichage"] = "Display"
+EN["Général"] = "General"
+EN["Vue"] = "View"
+EN["Catégories"] = "Categories"
+EN["Sac unique"] = "Single bag"
+EN["Colonnes"] = "Columns"
+EN["Taille des icônes"] = "Icon size"
+EN["Échelle"] = "Scale"
+EN["Mode de tri"] = "Sort mode"
+EN["Serveur"] = "Server"
+EN["Surligner les nouveaux objets"] = "Highlight new items"
+EN["Griser les objets gris"] = "Dim junk items"
+EN["Le rat signale les gris (une fois par session)"] = "The rat reports junk (once per session)"
+EN["Remplacer les sacs"] = "Replace bags"
+EN["Remplacer la banque"] = "Replace bank"
+EN["Bouton de la minimap"] = "Minimap button"
+EN["(après /reload)"] = "(after /reload)"
+EN["Auto : tri du serveur, sauf si un cadenas est posé (alors tri Bag Rat, qui le respecte)."] =
+    "Auto: server sort, unless a lock is set (then Bag Rat sort, which respects it)."
+EN["Retirer tous les verrous (%d)"] = "Remove all locks (%d)"
+EN["Enregistré : tape /reload pour l'appliquer."] = "Saved: type /reload to apply."
+EN["Langue enregistrée : tape /reload pour l'appliquer."] = "Language saved: type /reload to apply."
+EN["Langue : %s"] = "Language: %s"
+EN["Français"] = "Français"
+EN["English"] = "English"
+
+-- Commandes
+EN["commandes :"] = "commands:"
+EN["ouvre les sacs"] = "opens your bags"
+EN["les réglages"] = "settings"
+EN["trie les sacs (ou la banque)"] = "sorts your bags (or the bank)"
+EN["temps de mise en page"] = "layout timings"
+EN["remet les fenêtres en place (ou retire les verrous)"] = "resets window positions (or removes locks)"
+EN["Aucune mise en page lente mesurée (plus de 8 ms). Ton rat court vite."] = "No slow layout measured (over 8 ms). Your rat runs fast."
+EN["Mises en page les plus lentes :"] = "Slowest layouts:"
+EN["Positions et échelle remises à zéro. (Pour les verrous : /bagrat reset verrous)"] =
+    "Positions and scale reset. (For locks: /bagrat reset locks)"
+
+-- Minimap
+EN["Clic gauche : sacs"] = "Left-click: bags"
+EN["Clic droit : options"] = "Right-click: options"
+EN["Glisser : déplacer le bouton"] = "Drag: move the button"
