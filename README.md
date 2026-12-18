@@ -6,7 +6,9 @@
 
 <p align="center"><b>All-in-one Bags, Bank &amp; Sort for WoW Forever</b></p>
 
-<p align="center">One clean window for your bags and your bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.3.0</p>
+<p align="center">One clean window for your bags, your bank and your guild bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.3.0</p>
+
+<p align="center"><a href="https://www.curseforge.com/wow/addons/bag-rat-all-in-one-bags-bank-sort-forever">Download on CurseForge</a> · <a href="https://github.com/Blaeste/BagRat/releases/latest">Latest release</a></p>
 
 ---
 
@@ -27,7 +29,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 - **Keep or toss**: quest items tell you if a quest still needs them (best with Questie installed). Advice only, nothing is ever deleted.
 - **Sell icons**: a coin on greys. If you use Hammer & Dust, also a coin, a disenchant icon or an auction gavel on what is worth it. Without it, Bag Rat works just the same.
 - **Fast, safe sorting**: Bag Rat sends independent moves together. It never puts an item into a special bag that can't hold it, stops in combat, and never loops forever.
-- **Lock slots or items**: turn on lock mode (padlock button), click a slot to lock it, Shift+click to lock that item everywhere. Locked items are never moved by the sort and never sold. Move one by hand and its padlock follows.
+- **Lock slots or items**: turn on lock mode (padlock button), click a slot to lock it, Shift+click to lock that item everywhere. Locked items are never moved by the sort and never sold by the sell button. Move one by hand and its padlock follows.
 - **Guild bank** (new): the same views, search, colors and sort, one tab at a time, following your rank's rights. Sorting a tab asks for a second click, because the whole guild sees the result. Money, log and tab purchase stay in the game window, one click away.
 - **Are you sure?**: Bag Rat asks before you sell a locked item to a vendor. With Hammer & Dust, it also asks when the item is better off at the auction house or disenchanted, and the other way round.
 - **Bank**: the same window style and the same search, with the right icons for the bank tabs (no more "?"). One button deposits your reagents.
@@ -38,7 +40,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 
 ## Installation
 
-1. Download the latest release zip.
+1. Download the zip from [CurseForge](https://www.curseforge.com/wow/addons/bag-rat-all-in-one-bags-bank-sort-forever) or from the [latest release](https://github.com/Blaeste/BagRat/releases/latest).
 2. Extract the `BagRat` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
 3. Restart the game, then press `B`.
 
