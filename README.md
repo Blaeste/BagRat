@@ -16,6 +16,8 @@
 
 It is built for WoW Forever first: the character bank tabs, quivers, ammo pouches, soul bags, profession bags and the reagent bag are all read correctly.
 
+![Bags and bank sorted into categories](gallery/br-1-bags-and-bank.png)
+
 ## Features
 
 - **Categories by default**: New, Equipment, Consumables, Trade goods, Quest, Ammo, Recipes, Bags, Keys, Misc and Greys. Click a header to fold it.
@@ -37,6 +39,18 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 - **New items** glow until you hover them (can be turned off). Free space is always visible, with a small rat on the gauge.
 - **Looks like the game**: metal frame, dark stone, gold titles. Movable windows that stay on screen.
 - **No taint**: item buttons use the game's own secure template, and nothing protected runs in combat.
+
+## Screenshots
+
+![One bag or categories, one click to switch](gallery/br-2-two-views.png)
+
+![Search bags and bank at once](gallery/br-3-search.png)
+
+![What to sell: auction house, vendor, disenchant](gallery/br-4-what-to-sell.png)
+
+![Quest items: keep or toss](gallery/br-5-quest-items.png)
+
+![Lock, sort, tracking bar and free space](gallery/br-6-lock-sort-track.png)
 
 ## Installation
 
