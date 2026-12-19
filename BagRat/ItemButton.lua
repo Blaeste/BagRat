@@ -257,6 +257,20 @@ function IB:UpdateCooldown(b, rec)
     end
 end
 
+-- fond coloré « à vendre » : jamais sur un objet estompé. L'icône y devient transparente, le fond ressortirait
+-- plus que les résultats de la recherche.
+local function ShowColor(b)
+    local on = b.brColor ~= nil and not b.brDim
+    b.brZone:SetShown(on)
+    b.brVeil:SetShown(on)
+end
+
+local function SetDim(b, dim)
+    b:SetAlpha(dim and 0.25 or 1)
+    b.brDim = dim
+    ShowColor(b)
+end
+
 function IB:UpdateLock(b, rec)
     rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
     local locked = BR.Locks and BR.Locks.IsLocked and BR.Locks:IsLocked(b.brBag, b.brSlot, rec and rec.itemID) or false
@@ -272,8 +286,7 @@ function IB:UpdateLock(b, rec)
             b.brZone:SetColorTexture(color[1], color[2], color[3], 0.9)
             b.brVeil:SetColorTexture(color[1], color[2], color[3], 0.2)
         end
-        b.brZone:SetShown(color ~= nil)
-        b.brVeil:SetShown(color ~= nil)
+        ShowColor(b)
     end
     local mark = BR.Sale and BR.Sale:Mark(rec, locked)
     if mark ~= b.brMark then
@@ -301,17 +314,17 @@ end
 function IB:UpdateSearch(b, rec)
     local UI = BR.UI
     if UI and UI.hoverBag ~= nil then                  -- survol d'un sac dans la barre : lui seul reste net
-        b:SetAlpha(b.brBag == UI.hoverBag and 1 or 0.25)
+        SetDim(b, b.brBag ~= UI.hoverBag)
         return
     end
     local f = UI and UI.filter
     if not f then
-        b:SetAlpha(1)
+        SetDim(b, false)
         return
     end
     rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
     local ok = rec and f(rec)
-    b:SetAlpha(ok and 1 or 0.25)
+    SetDim(b, not ok)
 end
 
 -- tout le contenu d'un bouton (icône, nombre, qualité, recharge, quête, nouveau, gris, cadenas, recherche)

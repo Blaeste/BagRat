@@ -254,6 +254,16 @@ BagRatDB.settings.saleMode = "color"; BagRatDB.settings.sortMode = "server"
 BR.UI:SetView("single"); BR.UI:Refresh("inventory", true); S.serverSorts = 0
 check(not section(BR, "sale_ah") and BagRatBag0Item5.brZone:IsShown() and BagRatBag0Item5.brColor == BR.Sale.COLOR.ah, "couleur HV, sans section")
 check(not BagRatBag0Item1.brZone:IsShown(), "objet à garder : pas de couleur")
+do  -- objet estompé : sans fond coloré, sinon il ressort plus que les résultats
+    local b5 = BagRatBag0Item5
+    BR.UI:SetSearch("zzzz")
+    check(b5:GetAlpha() == 0.25 and not b5.brZone:IsShown() and not b5.brVeil:IsShown(), "recherche : fond retiré si l'objet ne correspond pas")
+    BR.ItemButtons:UpdateLock(b5); check(not b5.brZone:IsShown(), "fond toujours retiré après une mise à jour de l'objet")
+    BR.UI:SetSearch(BR.Data:GetItem(0, 5).name)
+    check(b5:GetAlpha() == 1 and b5.brZone:IsShown() and b5.brVeil:IsShown(), "résultat de la recherche : fond gardé")
+    BR.UI:SetSearch("zzzz"); BR.UI:SetSearch("")
+    check(b5.brZone:IsShown(), "recherche vidée : fond revenu")
+end
 BR.Locks:Toggle(0, 3)                                     -- le pain ne doit pas bouger
 BR.Sort:Run("inventory"); S:Advance(4)
 check(not BR.Sort:IsRunning() and S.serverSorts == 0, "tri Bag Rat, pas celui du jeu")

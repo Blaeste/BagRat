@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Search with the sell colors on: items that don't match lose their colored background, so the results stand out.
+- Options: the logo no longer covers the "Display" title, and the help text under the sort mode wraps onto two lines.
+
 ## 0.3.0
 
 - Guild bank: same views, search, padlocks, colors and sort as your bags, one tab at a time. Money, log and tab purchase stay in the game window, one click away.

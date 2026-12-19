@@ -75,10 +75,10 @@ local function Apply(key)
     if BR.Fire then BR:Fire("SETTINGS_CHANGED", key) end
 end
 
-local function Section(p, text)
+local function Section(p, text, x)
     local Kit = ns.Kit
     local fs = Kit.Title(p, 12)
-    fs:SetPoint("TOPLEFT", 12, -10)
+    fs:SetPoint("TOPLEFT", x or 12, -10)
     fs:SetText(text)
     local line = Kit.Rule(p)
     line:SetPoint("TOPLEFT", 12, -26)
@@ -175,7 +175,7 @@ function Options:Create()
     local left = Kit.Panel(CreateFrame("Frame", nil, o))
     left:SetSize(COL_W, H + TOP - 50)
     left:SetPoint("TOPLEFT", 9, TOP)
-    Section(left, L["Affichage"])
+    Section(left, L["Affichage"], 52)          -- à droite du logo rond, qui déborde sur ce coin
     local y = Pills(left, DISPLAY, -33)
     y = Checks(left, DISPLAY_CHECKS, y - 4)
     o.resetPlaces = Kit.Button(left, "", 220, 20)
@@ -196,6 +196,7 @@ function Options:Create()
     help:SetPoint("TOPLEFT", 12, y + 2)
     help:SetWidth(COL_W - 24)
     help:SetJustifyH("LEFT")
+    help:SetWordWrap(true)                     -- Kit.Text coupe à une ligne ; la place est prévue pour deux
     help:SetText(L["Bag Rat : rapide, respecte les cadenas. Serveur : le tri du jeu, seulement sans cadenas."])
     y = Checks(right, SORT_CHECKS, y - 26)
     o.unlockAll = Kit.Button(right, "", 200, 20)
