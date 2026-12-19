@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Search with the sell colors on: items that don't match lose their colored background, so the results stand out.
 - Options: the logo no longer covers the "Display" title, and the help text under the sort mode wraps onto two lines.

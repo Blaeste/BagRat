@@ -48,7 +48,7 @@ LoadAddonFile("Locales/enUS_Core.lua", ns)
 LoadAddonFile("Core.lua", ns)
 LoadAddonFile("Guild.lua", ns)
 local BR = ns.BR
-check(BR and BR.VERSION == "0.3.0" and BR.IsForever == true, "BR créé, VERSION, IsForever")
+check(BR and BR.VERSION == "0.3.1" and BR.IsForever == true, "BR créé, VERSION, IsForever")
 local f = BR.eventFrame
 check(f.events.BAG_UPDATE and f.events.BAG_UPDATE_DELAYED and f.events.PLAYER_LOGIN, "événements enregistrés")
 check(not f.events.BAG_CONTAINER_UPDATE, "événement inconnu ignoré sans erreur")
