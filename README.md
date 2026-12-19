@@ -4,7 +4,7 @@
 
 <h1 align="center">Bag Rat</h1>
 
-<p align="center"><b>All-in-one Bags, Bank &amp; Sort for WoW Forever</b></p>
+<p align="center"><b>Bags, Bank &amp; Inventory Sorting for WoW Forever</b></p>
 
 <p align="center">One clean window for your bags, your bank and your guild bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.3.0</p>
 
@@ -18,7 +18,15 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 
 ![Bags and bank sorted into categories](gallery/br-1-bags-and-bank.png)
 
-## Features
+## Why Bag Rat?
+
+- **Keep or toss?** Every quest item shows a green tick, a red cross or a question mark, with the reason in its tooltip. Best with Questie installed. Nothing is ever deleted.
+- **See what to sell**: blue for the auction house, gold for a vendor, purple for disenchanting (with Hammer & Dust). One button sells your greys.
+- **One bag or categories**: switch your inventory view with one click.
+- **Search bags and bank at once**: by name, quality, item level, slot or type.
+- **Fast, safe sort**: locked items never move, and nothing runs in combat.
+
+## All features
 
 - **Categories by default**: New, Equipment, Consumables, Trade goods, Quest, Ammo, Recipes, Bags, Keys, Misc and Greys. Click a header to fold it.
 - **One-bag view**: one button switches to a single bag with every slot in its real place, special bags drawn apart.
