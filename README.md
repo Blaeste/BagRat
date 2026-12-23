@@ -6,7 +6,7 @@
 
 <p align="center"><b>Bags, Bank &amp; Inventory Sorting for WoW Forever</b></p>
 
-<p align="center">One clean window for your bags, your bank and your guild bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.3.1</p>
+<p align="center">One clean window for your bags, your bank and your guild bank, built for <b>WoW Forever</b> (1.60.1). English and French · v0.4.0</p>
 
 <p align="center"><a href="https://www.curseforge.com/wow/addons/bag-rat-all-in-one-bags-bank-sort-forever">Download on CurseForge</a> · <a href="https://github.com/Blaeste/BagRat/releases/latest">Latest release</a></p>
 
@@ -80,7 +80,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 
 ## Known limits
 
-- Version 0.3.1 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
+- Version 0.4.0 shows the character you are playing. Your other characters' bags and bank, and item counts in the tooltip, come in V2 (Bag Rat already saves the data for them).
 - The guild bank is brand new and has not been tested in a live guild yet: please report any issue.
 - Dragging an item onto the merchant window sells it without a question, only right-click is covered.
 - If Bagnon or another bag addon is enabled, Bag Rat leaves it your bags, bank and guild bank. Open Bag Rat with `/br`, or disable the other addon.

@@ -6,7 +6,7 @@ local L = ns.L
 local BR = {}
 ns.BR = BR
 
-BR.VERSION = "0.3.1"
+BR.VERSION = "0.4.0"
 BR.IsForever = (WOW_PROJECT_ID == 18)
 BR.atBank = false
 BR.atMerchant = false
