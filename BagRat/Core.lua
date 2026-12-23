@@ -180,6 +180,7 @@ BR.DEFAULTS = {
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,
         questDrawer = false, keyDrawer = false, saleIcons = true, saleMode = "off", questVerdict = true, ratSound = true, showTracking = true,
+        itemLevel = "right",      -- niveau sur l'équipement, en bas de l'icône : right | center | left | off
         sellGuard = true, showBagBar = true, junkHello = true,       -- bankColumns : absent = columns + 4 (Frame.lua)
         collapsed = {},
         pos = {},

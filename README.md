@@ -35,6 +35,7 @@ It is built for WoW Forever first: the character bank tabs, quivers, ammo pouche
 - **Put items where you want**: in the category view, drag an item onto another item or a category header. Your choice is remembered for each character.
 - **Drawers**: hide quest items or keys in a header you click to open, even in the one-bag view (options).
 - **Items to sell** (option): blue for the auction house, gold for a vendor, purple for disenchanting. The sort groups them at the end of the bag, apart from what you keep. Or show them as separate sections. Greys always count as vendor; the rest needs Hammer & Dust.
+- **Item level on gear**: weapons, armor and jewelry show their item level on the icon, in the color of their quality. Left, center, right or hidden (options).
 - **Tracking bar**: your watched currencies at the bottom of the bags, plus any item you middle-click (portal runes, reagents, ammo), with its total count. Red when you run out.
 - **Keep or toss**: quest items tell you if a quest still needs them (best with Questie installed). Advice only, nothing is ever deleted.
 - **Sell icons**: a coin on greys. If you use Hammer & Dust, also a coin, a disenchant icon or an auction gavel on what is worth it. Without it, Bag Rat works just the same.

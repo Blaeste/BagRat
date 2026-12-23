@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Item level on your gear: weapons, armor and jewelry show their item level on the icon, in the color of their quality. In your bags, your bank and the guild bank. Move it to the left, center or right, or hide it, in the options.
+
 ## 0.3.1
 
 - Search with the sell colors on: items that don't match lose their colored background, so the results stand out.

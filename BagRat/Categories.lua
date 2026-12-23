@@ -57,13 +57,17 @@ local function isEquipLoc(loc)
     return loc ~= nil and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP" and loc ~= "INVTYPE_NON_EQUIP_IGNORE"
 end
 
+-- arme, armure ou bijou que l'on peut porter
+function Categories:IsGear(rec)
+    return rec ~= nil and (rec.classID == 2 or rec.classID == 4) and isEquipLoc(rec.equipLoc)
+end
+
 -- asOld = ignorer la marque « nouveau » (objet verrouillé)
 function Categories:Get(rec, asOld)
     if not rec then return nil end
     if rec.isNew and not asOld and showNew() then return "new" end
     if rec.isQuest or rec.questID or rec.startsQuest or rec.classID == 12 then return "quest" end
     if rec.isJunk then return "junk" end
-    local class = rec.classID
-    if (class == 2 or class == 4) and isEquipLoc(rec.equipLoc) then return "equipment" end
-    return BY_CLASS[class] or "misc"
+    if self:IsGear(rec) then return "equipment" end
+    return BY_CLASS[rec.classID] or "misc"
 end

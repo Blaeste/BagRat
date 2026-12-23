@@ -274,6 +274,7 @@ Stockage : `BR.char.lockedSlots["bag:slot"]`, `BR.char.lockedItems[itemID]`. Apr
 - **Bruit du tri** : `Noise.lua`, messages `SORT_START / SORT_DONE` ; `Sound_EnableSFX` coupé puis remis (`BagRatDB.sfxOff` = à remettre).
   Le son vient de `tools/sound/make_rat.py` (synthétique).
 - **Suivi** : `Track.lua`, `BR.char.tracked` ; molette par `OnMouseUp`, jamais `RegisterForClicks` (le gabarit utiliserait l'objet).
+- **Niveau d'objet** : réglage `itemLevel` (`right | center | left | off`), `ItemButtons:UpdateLevel(b, rec)` lit `rec.ilvl` (Data), seulement si `Categories:IsGear(rec)`.
 - **Zone colorée** (0.2.3, `saleMode="color"`) : `Sort:Snapshot` marque `tail`, `Sort:Plan` remplit ces objets depuis la fin du sac.
 - **Banque de guilde** (0.3.0, `Guild.lua`) : onglet N = faux sac `1000 + N`. Tout accès à un emplacement passe par `BR:NumSlots / SlotInfo / SlotID / PickupSlot`, jamais par `C_Container` en direct. Boutons à part (`Guild:CreateButton`). Tri : un déplacement à la fois, deuxième clic pour confirmer. Pas encore vue en jeu.
 - **Garde-fou** (0.3.0, `Guard.lua`, réglage `sellGuard`) : un seul calque, posé sur l'objet survolé quand le geste en cours (marchand, HV, désenchantement) contredit le cadenas ou `Sale:Verdict`. Au marchand « oui » vend ; ailleurs « oui » libère l'objet 20 s et le joueur reclique. Glisser un objet sur le marchand n'est pas couvert.

@@ -15,7 +15,7 @@ local function Say(msg) if BR.Print then BR.Print(msg) end end
 ---------------------------------------------------------------------------
 -- Réglages : { titre, clé, { {valeur, libellé}, ... }, largeur d'un choix } (titres et libellés passés dans L[])
 ---------------------------------------------------------------------------
-local W, H = 620, 525
+local W, H = 620, 564
 local TOP = -34
 local COL_W = (W - 9 * 2 - 8) / 2
 
@@ -25,6 +25,7 @@ local DISPLAY = {
     { "Taille des icônes", "iconSize", { { 30, "30" }, { 33, "33" }, { 37, "37" }, { 40, "40" }, { 44, "44" } }, 43 },
     { "Échelle", "scale", { { 0.8, "80 %" }, { 0.9, "90 %" }, { 1, "100 %" }, { 1.1, "110 %" }, { 1.25, "125 %" } }, 50 },
     { "Objets à vendre (HV, marchand, désench.)", "saleMode", { { "off", "Mélangés" }, { "color", "Couleurs" }, { "sections", "Sections" } }, 88 },
+    { "Niveau d'objet sur l'équipement", "itemLevel", { { "off", "Masqué" }, { "left", "Gauche" }, { "center", "Centre" }, { "right", "Droite" } }, 66 },
 }
 local SORTING = {
     { "Mode de tri", "sortMode", { { "addon", "Bag Rat" }, { "server", "Serveur" } }, 110 },

@@ -22,6 +22,10 @@ local KIND_TINT = {
     gem = { 0.6, 0.95, 1 }, keyring = { 1, 0.95, 0.5 }, reagent = { 0.55, 0.9, 0.75 }, special = { 0.9, 0.9, 0.7 },
 }
 
+-- niveau d'objet : coin choisi dans les options ; chemise et tabard n'ont pas de niveau utile
+local LEVEL_AT = { right = { "BOTTOMRIGHT", -3 }, center = { "BOTTOM", 0 }, left = { "BOTTOMLEFT", 3 } }
+local NO_LEVEL = { INVTYPE_BODY = true, INVTYPE_TABARD = true }
+
 local function Settings() return BR.db and BR.db.settings or {} end
 
 local function Tag(bag) return bag < 0 and ("m" .. -bag) or tostring(bag) end
@@ -143,6 +147,10 @@ local function Create(bag, slot, parent)
     fc:SetPoint("BOTTOMRIGHT", -3, 3)
     fc:Hide()
     b.brFreeText = fc
+    -- niveau de l'équipement (même police que les nombres du jeu, avec contour)
+    local lv = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    lv:Hide()
+    b.brLevel = lv
     -- trace des clics (pas de remise en page sous la souris) : HookScript n'altère pas le gabarit
     b:HookScript("OnMouseDown", function() if BR.UI and BR.UI.NoteClick then BR.UI:NoteClick(b) end end)
     -- clic molette : suivre l'objet en bas du sac. Surtout pas RegisterForClicks : le gabarit traiterait la molette
@@ -301,6 +309,31 @@ function IB:UpdateLock(b, rec)
     end
 end
 
+-- niveau de l'équipement. rec.ilvl est déjà lu et gardé par Data ; tant que le jeu n'a pas envoyé l'objet, il vaut nil :
+-- rien ne s'affiche, puis Data relit le sac à la réception et ce bouton est mis à jour.
+function IB:UpdateLevel(b, rec)
+    local at = LEVEL_AT[Settings().itemLevel or "right"]
+    local n = at and rec and not rec.pending and rec.ilvl
+    if n and not (n > 0 and (rec.count or 1) == 1 and BR.Categories:IsGear(rec) and not NO_LEVEL[rec.equipLoc]) then n = nil end
+    if not n then
+        if b.brLevelText then b.brLevelText = nil; b.brLevel:Hide() end
+        return
+    end
+    local fs = b.brLevel
+    if b.brLevelAt ~= at then
+        b.brLevelAt = at
+        fs:ClearAllPoints()
+        fs:SetPoint(at[1], at[2], 3)
+    end
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[rec.quality or 1]
+    fs:SetTextColor(c and c.r or 1, c and c.g or 1, c and c.b or 1)
+    if b.brLevelText ~= n then
+        b.brLevelText = n
+        fs:SetText(n)
+        fs:Show()
+    end
+end
+
 function IB:UpdateNeed(b, rec)
     rec = rec or (BR.Data and BR.Data:GetItem(b.brBag, b.brSlot))
     local v = BR.Need and BR.Need:Verdict(rec) or nil
@@ -369,6 +402,7 @@ function IB:Update(b)
     self:UpdateCooldown(b, rec)
     self:UpdateLock(b, rec)
     self:UpdateNeed(b, rec)
+    self:UpdateLevel(b, rec)
     self:UpdateSearch(b, rec)
 end
 
