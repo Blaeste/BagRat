@@ -448,3 +448,148 @@ do
     Pump()
     assert(GAME[0].slots[2].id == 102 and GAME[0].slots[2].n == 5, "serveur + verrou : la pile verrouillée a changé")
 end
+
+---------------------------------------------------------------------------
+-- 8. Sac de composants (sac 5) : rangé avec le reste, option pour le laisser tranquille, refus du jeu retenus
+---------------------------------------------------------------------------
+do
+    local GAME, cursor, busy, clock, silent = {}, nil, {}, 0, false
+    -- [id] = nom, classe, sous-classe, pile, composant selon le jeu, accepté par le sac 5
+    local INFO = {
+        [201] = { "Lin", 7, 5, 20, true, true }, [202] = { "Herbe", 7, 9, 20, true, true },
+        [203] = { "Pioche", 7, 11, 1, false, false }, [204] = { "Pain", 0, 5, 20, false, false },
+        [205] = { "Bizarre", 7, 1, 20, true, false },      -- le jeu dit « composant », mais le sac n'en veut pas
+        [206] = { "Discret", 7, 2, 20, false, true },      -- l'inverse : déjà dans le sac sans être annoncé
+    }
+    Enum = { BagIndex = { ReagentBag = 5 } }
+    C_Container = {
+        GetContainerNumSlots = function(b) return GAME[b] and GAME[b].size or 0 end,
+        GetContainerNumFreeSlots = function() return 0, 0 end,
+        GetContainerItemInfo = function(b, s)
+            local it = GAME[b].slots[s]
+            return it and { itemID = it.id, stackCount = it.n, quality = 1, isLocked = busy[b .. ":" .. s] or false } or nil
+        end,
+        PickupContainerItem = function(b, s)
+            if not cursor then if GAME[b].slots[s] then cursor = { b = b, s = s } end return end
+            local a, src, dst = cursor, GAME[cursor.b].slots[cursor.s], GAME[b].slots[s]
+            local function ok(it, bag) return bag ~= 5 or INFO[it.id][6] end
+            if not ok(src, b) or (dst and dst.id ~= src.id and not ok(dst, a.b)) then
+                if silent then cursor = nil end             -- refus muet : tout revient en place, rien ne le dit
+                return
+            end
+            if dst and dst.id == src.id and dst.n < INFO[dst.id][4] then
+                local give = math.min(src.n, INFO[dst.id][4] - dst.n)
+                dst.n, src.n = dst.n + give, src.n - give
+                if src.n == 0 then GAME[a.b].slots[a.s] = nil end
+            else
+                GAME[b].slots[s], GAME[a.b].slots[a.s] = src, dst
+            end
+            busy[b .. ":" .. s], busy[a.b .. ":" .. a.s] = true, true
+            cursor = nil
+        end,
+    }
+    C_Item = {
+        GetItemInfo = function(id)
+            local i = INFO[id]
+            return i[1], nil, 1, 5, 1, "", "", i[4], "", 0, 1, i[2], i[3], 0, 0, nil, i[5]
+        end,
+        GetItemFamily = function() return 0 end,
+    }
+    InCombatLockdown = function() return false end
+    GetTime = function() return clock end
+    GetCursorInfo = function() return cursor and "item" or nil end
+    ClearCursor = function() cursor = nil end
+
+    local function Fresh(settings)
+        local frames, said, ens = {}, {}, { L = ns.L, BR = {} }
+        CreateFrame = function()
+            local f = { scripts = {} }
+            function f:SetScript(k, fn) self.scripts[k] = fn end
+            frames[#frames + 1] = f
+            return f
+        end
+        local BR = ens.BR
+        BR.Print = function(m) said[#said + 1] = m end
+        BR.InventoryBags = function() return { 0, 1, 5 } end
+        BR.db, BR.char = { settings = settings or {} }, { lockedSlots = {}, lockedItems = {} }
+        for _, f in ipairs({ "Guild.lua", "Locks.lua", "Sort.lua" }) do LoadAddonFile(f, ens) end
+        local runner = frames[#frames]
+        return BR, said, function()
+            for _ = 1, 3000 do
+                if not BR.Sort:IsRunning() then return end
+                busy, clock = {}, clock + 0.05
+                if runner.scripts.OnUpdate then runner.scripts.OnUpdate(runner, 0.05) end
+            end
+            error("sac de composants : le tri ne s'arrête pas")
+        end
+    end
+    local function Total()
+        local t = {}
+        for _, b in pairs(GAME) do for _, it in pairs(b.slots) do t[it.id] = (t[it.id] or 0) + it.n end end
+        return t
+    end
+    local function Where(id, bag) local n = 0; for _, it in pairs(GAME[bag].slots) do if it.id == id then n = n + it.n end end return n end
+    local function Setup()
+        GAME = {
+            [0] = { size = 6, slots = { [1] = { id = 201, n = 7 }, [2] = { id = 203, n = 1 }, [4] = { id = 204, n = 3 }, [5] = { id = 205, n = 2 } } },
+            [1] = { size = 4, slots = { [3] = { id = 202, n = 5 }, [4] = { id = 206, n = 4 } } },
+            [5] = { size = 6, slots = { [2] = { id = 206, n = 9 }, [6] = { id = 201, n = 15 } } },
+        }
+        cursor, busy = nil, {}
+    end
+    local function SameTotals(a, b, label)
+        for id, n in pairs(a) do assert(b[id] == n, label .. " : objet " .. id .. " perdu ou créé") end
+    end
+
+    for _, mode in ipairs({ "curseur", "muet" }) do
+        silent = mode == "muet"
+        Setup()
+        local before = Total()
+        local BR, said, pump = Fresh()
+        BR.Sort:Start("inventory"); pump()
+        local label = "sac de composants, refus " .. mode
+        assert(said[#said]:find("Rangé"), label .. " : " .. tostring(said[#said]))
+        assert(cursor == nil, label .. " : curseur pas vidé")
+        SameTotals(before, Total(), label)
+        assert(Where(201, 5) == 22 and Where(202, 5) == 5 and Where(206, 5) == 13, label .. " : composants pas dans leur sac")
+        assert(Where(203, 5) == 0 and Where(204, 5) == 0 and Where(205, 5) == 0, label .. " : intrus dans le sac")
+        assert(BR.Sort.refusedReagents[205] and not BR.Sort.refusedReagents[201], label .. " : refus mal retenu")
+        assert(GAME[5].slots[1] and not GAME[5].slots[6], label .. " : le sac lui-même n'est pas rangé")
+        BR.Sort:Start("inventory"); pump()
+        assert(said[#said]:find("Déjà rangé"), label .. " : deuxième tri, " .. tostring(said[#said]))
+    end
+
+    -- option coupée : le sac ne bouge pas d'un poil
+    Setup()
+    local BR, _, pump = Fresh({ sortReagentBag = false })
+    BR.Sort:Start("inventory"); pump()
+    assert(GAME[5].slots[2].n == 9 and GAME[5].slots[6].n == 15 and Where(202, 5) == 0, "option coupée : le sac de composants a changé")
+
+    -- cadenas dans le sac de composants : respecté
+    Setup()
+    BR, _, pump = Fresh()
+    BR.char.lockedSlots["5:6"] = true
+    BR.Sort:Start("inventory"); pump()
+    assert(GAME[5].slots[6].id == 201 and GAME[5].slots[6].n == 15, "cadenas : la pile verrouillée a changé")
+
+    -- tirages : sacs très pleins ou non, avec refus ; on finit toujours rangé, rien ne se perd
+    local ids = { 201, 202, 203, 204, 205, 206 }
+    for draw = 1, 300 do
+        silent = draw % 2 == 0
+        GAME = { [0] = { size = 6, slots = {} }, [1] = { size = 4, slots = {} }, [5] = { size = rnd(1, 6), slots = {} } }
+        local fill = rnd(1, 10)
+        for b, bag in pairs(GAME) do
+            for s = 1, bag.size do
+                local id = ids[rnd(1, 6)]
+                if rnd(1, 10) <= fill and (b ~= 5 or INFO[id][6]) then bag.slots[s] = { id = id, n = rnd(1, INFO[id][4]) } end
+            end
+        end
+        local before, said2 = Total()
+        BR, said2, pump = Fresh({ reverseSort = draw % 3 == 0 })
+        BR.Sort:Start("inventory"); pump()
+        SameTotals(before, Total(), "tirage " .. draw)
+        assert(said2[#said2]:find("angé"), "tirage " .. draw .. " : " .. tostring(said2[#said2]))
+        for _, it in pairs(GAME[5].slots) do assert(INFO[it.id][6], "tirage " .. draw .. " : intrus") end
+    end
+    print("      sac de composants : 300 tirages OK")
+end

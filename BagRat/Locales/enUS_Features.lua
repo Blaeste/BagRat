@@ -122,6 +122,7 @@ EN["À garder : quête pas encore faite « %s »"] = "Keep: quest not done yet \
 EN["Plus utile : ses quêtes sont faites « %s »"] = "No longer needed: its quests are done \"%s\""
 EN["Garder ou jeter ? Aucune quête connue pour cet objet."] = "Keep or toss? No known quest for this item."
 EN["Garder ou jeter ? Il faut Questie pour le savoir."] = "Keep or toss? Questie is needed to tell."
+EN["Ranger aussi le sac de composants"] = "Sort the reagent bag too"
 EN["Bruit de rat pendant le tri"] = "Rat noises while sorting"
 EN["Suivi en bas du sac (monnaies, clic molette)"] = "Tracking bar (currencies, middle-click)"
 EN["Clic molette : ne plus suivre."] = "Middle-click: stop tracking."

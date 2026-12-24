@@ -276,25 +276,51 @@ local function ItemFamily(itemID, classID)
     return f or 0
 end
 
+-- sac de composants moderne (sac 5) : le jeu ne lui donne pas de famille. On lui en invente une, qu'aucun vrai sac
+-- n'utilise. Y a droit : ce que le jeu dit être un composant d'artisanat, et ce qu'on y a déjà vu. Un objet que le jeu
+-- y refuse quand même est retenu pour la session : il reste dans les sacs normaux et le tri continue sans lui.
+local REAGENT = 2 ^ 30
+local inside, refused = {}, {}                          -- [itemID] = true
+Sort.refusedReagents = refused
+
+local function ReagentBag() return Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag end
+
+-- l'objet que ce mouvement ferait entrer dans le sac de composants (nil = aucun)
+local function Entering(m)
+    local bag = ReagentBag()
+    if not bag or (m.fromBag == bag) == (m.toBag == bag) then return nil end
+    if m.toBag == bag then return m.id end
+    return m.toID
+end
+
 -- renvoie snapshot, pending (nombre d'objets dont le jeu n'a pas encore les infos)
 function Sort:Snapshot(bags)
     local snap, pending = {}, 0
     local Locks = BR.Locks
     local sale = BR.Sale and BR.Sale:Mode() == "color" and BR.Data and BR.Data.ReadItem and BR.Sale or nil
-    -- sac de composants moderne (emplacement 5) : il n'accepte que certains composants et le jeu ne donne pas de
-    -- famille fiable pour le savoir. Le tri Bag Rat n'y touche donc pas (ni sortie, ni entrée) : aucun refus possible.
-    local reagentBag = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+    local reagentBag = ReagentBag()
+    local useReagent = ((BR.db and BR.db.settings) or {}).sortReagentBag ~= false
+    if reagentBag and useReagent then
+        for _, bag in ipairs(bags) do
+            for slot = 1, bag == reagentBag and BR:NumSlots(bag) or 0 do
+                local info = BR:SlotInfo(bag, slot)
+                if info and info.itemID then inside[info.itemID], refused[info.itemID] = true, nil end
+            end
+        end
+    end
     for _, bag in ipairs(bags) do
-        local family = BagFamily(bag)
-        local frozen = reagentBag ~= nil and bag == reagentBag
+        local isReagentBag = reagentBag ~= nil and bag == reagentBag
+        local frozen = isReagentBag and not useReagent       -- option coupée : ni entrée, ni sortie
+        local family = isReagentBag and REAGENT or BagFamily(bag)
         for slot = 1, BR:NumSlots(bag) or 0 do
             local info = BR:SlotInfo(bag, slot)
             local e = { bag = bag, slot = slot, family = family }
             if info and info.itemID then
                 local id = info.itemID
                 local name, _, quality, ilvl, _, _, _, maxStack, _, _, _, classID, subClassID
+                local craft
                 if C_Item and C_Item.GetItemInfo then
-                    name, _, quality, ilvl, _, _, _, maxStack, _, _, _, classID, subClassID = C_Item.GetItemInfo(info.hyperlink or id)
+                    name, _, quality, ilvl, _, _, _, maxStack, _, _, _, classID, subClassID, _, _, _, craft = C_Item.GetItemInfo(info.hyperlink or id)
                 end
                 if not name then
                     pending = pending + 1
@@ -308,6 +334,7 @@ function Sort:Snapshot(bags)
                 e.count = info.stackCount or 1
                 e.maxStack = maxStack or info.stackCount or 1
                 e.itemFamily = ItemFamily(id, classID)
+                e.craft = useReagent and (isReagentBag or ((craft or inside[id]) and not refused[id])) or false
                 e.key = Sort.MakeKey(classID, subClassID, quality or info.quality, ilvl, name)
             end
             if e.itemID and sale then                     -- zone colorée : regrouper par destination
@@ -317,6 +344,9 @@ function Sort:Snapshot(bags)
                     e.key = "sale" .. sale.RANK[v] .. "|" .. e.key
                 end
             end
+            -- un objet à vendre n'entre pas dans le sac de composants : il doit rester avec les autres, au bout
+            if e.craft and (isReagentBag or not e.tail) then e.itemFamily = e.itemFamily + REAGENT end
+            e.craft = nil
             e.locked = frozen or (Locks and Locks:IsLocked(bag, slot, e.itemID)) or false
             snap[#snap + 1] = e
         end
@@ -401,6 +431,17 @@ local function Holds(bag, slot, id, count)
     return info.itemID == id and (info.stackCount or 1) == count and not info.isLocked
 end
 
+-- le serveur a-t-il refusé une entrée dans le sac de composants ? (l'objet est revenu à sa place)
+local function LearnRefusals()
+    for _, m in ipairs(run.flight or {}) do
+        local id = Entering(m)
+        if id and not inside[id] and Holds(m.fromBag, m.fromSlot, m.id, m.count) and Holds(m.toBag, m.toSlot, m.toID, m.toCount) then
+            refused[id] = true
+            run.prev, run.stall = nil, 0                -- le prochain plan sera différent : ce n'est pas un blocage
+        end
+    end
+end
+
 local function Step(_, elapsed)
     local r = run
     if not r then return end
@@ -430,6 +471,7 @@ local function Step(_, elapsed)
         r.queue = nil
     end
     if not r.queue then
+        LearnRefusals()
         local moves = Replan()
         if not moves then return end
         if #moves == 0 then
@@ -470,7 +512,14 @@ local function Step(_, elapsed)
             r.total = r.total + 1
             sent = sent + 1
             if not slow and CursorBusy() then           -- le jeu a refusé : on repose et on arrête net
-                return Finish(L["Tri arrêté : le jeu a refusé un déplacement."])
+                local id = Entering(m)
+                if not id or refused[id] or inside[id] then
+                    return Finish(L["Tri arrêté : le jeu a refusé un déplacement."])
+                end
+                refused[id] = true                      -- pas admis dans le sac de composants : on repose, nouveau plan
+                if ClearCursor then ClearCursor() end
+                r.queue, r.flight, r.prev, r.stall, r.wait = nil, {}, nil, 0, 0.2
+                return
             end
             r.flight[#r.flight + 1] = m
         else
@@ -562,6 +611,9 @@ local function SortMenu(owner)
             root:CreateCheckbox(L["Sens inverse (places libres en premier)"],
                 function() return s.reverseSort end,
                 function() s.reverseSort = not s.reverseSort end)
+            root:CreateCheckbox(L["Ranger aussi le sac de composants"],
+                function() return s.sortReagentBag ~= false end,
+                function() s.sortReagentBag = s.sortReagentBag == false end)
             root:CreateButton(L["Forcer le tri Bag Rat"], function() Sort:Start(owner.which or "inventory") end)
         end)
     else

@@ -100,6 +100,7 @@ BagRatDB = {
     dimJunk = true,           -- gris grisés
     sortMode = "addon",       -- "addon" (tri Bag Rat) | "server" (tri du jeu, seulement sans verrou)
     reverseSort = false,
+    sortReagentBag = true,    -- le tri range aussi le sac de composants
     columns = 10, iconSize = 37, scale = 1,
     lang = "auto", minimap = true, minimapAngle = 200,
     replaceBags = true, replaceBank = true,
@@ -235,6 +236,8 @@ Stockage : `BR.char.lockedSlots["bag:slot"]`, `BR.char.lockedItems[itemID]`. Apr
 - **Exécuteur** : un mouvement à la fois (`C_Container.PickupContainerItem` ×2), attend que les deux emplacements soient
   déverrouillés ; sécurités : arrêt au combat, plafond de mouvements (2 × nombre d'emplacements), délai max 20 s,
   arrêt si aucun progrès sur 2 passes, refus si le curseur tient déjà un objet, `ClearCursor()` à la fin. Message de fin.
+- **Sac de composants** (sac 5, 0.4.1) : le jeu ne donne pas sa famille ; `Snapshot` lui en invente une (`2^30`). Y entre ce que
+  `GetItemInfo` dit `isCraftingReagent`, ou ce qu'on y a déjà vu ; un refus du jeu est retenu pour la session. Option `sortReagentBag`.
 - **Mode** : `sortMode="addon"` (défaut) → tri Bag Rat. `"server"` → `C_Container.SortBags`, seulement sans verrou.
   Le tri serveur n'est jamais relancé automatiquement (un clic = un appel ; anti-rebond 3 s). Banque : idem avec les API banque.
 - Bouton d'en-tête « Trier » (inventaire et banque), clic droit = menu court : sens inverse.

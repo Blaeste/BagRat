@@ -42,6 +42,7 @@ local DISPLAY_CHECKS = {
 }
 local SORT_CHECKS = {
     { "Sens inverse (places libres en premier)", "reverseSort" },
+    { "Ranger aussi le sac de composants", "sortReagentBag" },
     { "Bruit de rat pendant le tri", "ratSound" },
     { "Le rat signale les gris (une fois par session)", "junkHello" },
 }

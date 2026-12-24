@@ -203,12 +203,18 @@ S:Slash("/bagrat sort"); S:Advance(25)
 check(S.badMoves == 0, "carquois rangé : aucun mouvement refusé (" .. S.badMoves .. ")")
 check(S.cursor == nil, "curseur vide")
 
--- 9b. le sac de composants (emplacement 5) n'est pas touché par le tri Bag Rat
+-- 9b. option coupée : le sac de composants (emplacement 5) n'est pas touché par le tri Bag Rat
+check(BagRatDB.settings.sortReagentBag == true, "sac de composants rangé par défaut")
+BagRatDB.settings.sortReagentBag = false
 local before5 = S:Snapshot({ 5 })
 S:Put(5, 3, 118, 1); S:Fire("BAG_UPDATE", 5); S:Fire("BAG_UPDATE_DELAYED"); S:Advance(0.2)
 before5 = S:Snapshot({ 5 })
 S:Slash("/bagrat sort"); S:Advance(25)
 check(S:Snapshot({ 5 }) == before5, "sac de composants inchangé par le tri")
+BagRatDB.settings.sortReagentBag = true
+S:Slash("/bagrat sort"); S:Advance(25)
+check(S:Snapshot({ 5 }) ~= before5 and S.cursor == nil, "option remise : le sac de composants est rangé")
+S:AssertNoErrors("sac de composants")
 
 -- 9c. objet inconnu du serveur : pas de relecture sans fin
 ns, BR = fresh()

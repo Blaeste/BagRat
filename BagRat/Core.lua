@@ -6,7 +6,7 @@ local L = ns.L
 local BR = {}
 ns.BR = BR
 
-BR.VERSION = "0.4.0"
+BR.VERSION = "0.4.1"
 BR.IsForever = (WOW_PROJECT_ID == 18)
 BR.atBank = false
 BR.atMerchant = false
@@ -176,6 +176,7 @@ BR.DEFAULTS = {
         dimJunk = true,
         sortMode = "addon",
         reverseSort = false,
+        sortReagentBag = true,    -- le tri range aussi le sac de composants (sac 5)
         columns = 10, iconSize = 37, scale = 1,
         lang = "auto", minimap = true, minimapAngle = 200,
         replaceBags = true, replaceBank = true,

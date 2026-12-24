@@ -2,7 +2,7 @@
 ## Title: Bag Rat
 ## Notes: All-in-one bags and bank: categories, search, safe sorting, locked slots. Built for WoW Forever.
 ## Notes-frFR: Sacs et banque tout-en-un : catégories, recherche, tri sûr, emplacements verrouillés. Pensé pour WoW Forever.
-## Version: 0.4.0
+## Version: 0.4.1
 ## Author: Blaeste
 ## SavedVariables: BagRatDB
 ## IconTexture: Interface\AddOns\BagRat\Logo
